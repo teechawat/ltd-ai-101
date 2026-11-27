@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ห้องพากย์ TTS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: สองคอลัมน์แบบโต๊ะพากย์ ซ้าย = สคริปต์+ตั้งค่าเสียง, ขวา = ไทม์ไลน์ช่วงพากย์พร้อมแถบความยาวตามสเกลเวลา */
+:root{
+  --bg:#eaeff2; --surface:#ffffff; --sunk:#f3f6f8; --ink:#13212b; --muted:#536370; --line:#d2dbe1;
+  --accent:#0b6b86; --accent-ink:#ffffff; --accent-soft:#d9ebf1;
+  --rec:#c3343f; --ok:#1c7549; --warn:#8f5d00; --bad:#b0261e;
+  --ok-soft:#dff1e7; --warn-soft:#f8ecd2; --bad-soft:#f8dfdc;
+  --f-head:"Bai Jamjuree","Noto Sans Thai",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans Thai","Noto Sans Thai",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e151b; --surface:#16212a; --sunk:#111a21; --ink:#e4ecf2; --muted:#98a8b5; --line:#2a3846;
+    --accent:#56b7d6; --accent-ink:#04202a; --accent-soft:#173543;
+    --rec:#ff6f73; --ok:#62cf93; --warn:#efb34a; --bad:#ff7d72;
+    --ok-soft:#163327; --warn-soft:#3a2d12; --bad-soft:#3d1c1a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e151b; --surface:#16212a; --sunk:#111a21; --ink:#e4ecf2; --muted:#98a8b5; --line:#2a3846;
+  --accent:#56b7d6; --accent-ink:#04202a; --accent-soft:#173543;
+  --rec:#ff6f73; --ok:#62cf93; --warn:#efb34a; --bad:#ff7d72;
+  --ok-soft:#163327; --warn-soft:#3a2d12; --bad-soft:#3d1c1a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0;line-height:1.25}
+.top{padding-block:20px 6px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+.top h1{font-size:1.6rem;font-weight:700;letter-spacing:.01em}
+.top p{margin:0;color:var(--muted);font-size:.92rem}
+.wrap{max-width:1280px;margin:0 auto;padding-block:12px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px;grid-template-columns:1fr}
+@media (min-width:920px){.wrap{grid-template-columns:minmax(320px,400px) minmax(0,1fr);align-items:start}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.step{font-size:1.02rem;font-weight:600;display:flex;align-items:center;gap:8px}
+.step b{font-family:var(--f-mono);font-size:.78rem;font-weight:500;color:var(--accent-ink);background:var(--accent);border-radius:4px;padding:1px 6px}
+textarea,select,input[type=number]{font:inherit;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+textarea:focus,select:focus,input:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#script{min-height:220px;resize:vertical;font-size:.86rem;line-height:1.55;white-space:pre;overflow:auto}
+.hint{margin:0;color:var(--muted);font-size:.84rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-weight:500;cursor:pointer;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);padding:7px 14px;line-height:1.3}
+button.ghost{background:transparent;color:var(--accent)}
+button.quiet{background:transparent;border-color:var(--line);color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.rec{background:var(--rec);border-color:var(--rec);color:#fff}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label,.lbl{font-size:.82rem;color:var(--muted);letter-spacing:.02em}
+.slider{display:grid;grid-template-columns:1fr 56px;gap:10px;align-items:center}
+.slider output{font-family:var(--f-mono);font-size:.85rem;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:.9rem}
+.check input{margin-top:5px;accent-color:var(--accent)}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:500}
+#pron{min-height:130px;font-family:var(--f-mono);font-size:.82rem;margin-top:8px}
+.notice{font-size:.86rem;border-radius:6px;padding:9px 12px;background:var(--warn-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.notice.ok{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.notice.bad{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+
+/* transport */
+.transport{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.clockrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+#clock{font-family:var(--f-mono);font-size:1.7rem;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#clock small{font-size:.9rem;color:var(--muted)}
+#summary{font-size:.85rem;color:var(--muted)}
+.progress{height:6px;border-radius:3px;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent)}
+.right{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* segments */
+#segs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.sec{font-family:var(--f-head);font-weight:600;font-size:.95rem;color:var(--muted);padding:8px 2px 0;letter-spacing:.02em}
+.seg{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.seg.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.seg-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.tc{font-family:var(--f-mono);font-size:.86rem;font-weight:500;font-variant-numeric:tabular-nums}
+.dur{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.chip{font-size:.76rem;font-weight:500;border-radius:999px;padding:1px 9px;background:var(--sunk);color:var(--muted);border:1px solid var(--line);margin-left:auto}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.visual{font-size:.82rem;color:var(--muted)}
+.say{resize:vertical;min-height:58px;font-size:.95rem;line-height:1.6}
+.meter{position:relative;height:8px;border-radius:4px;background:var(--sunk);border:1px solid var(--line)}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--muted);width:0}
+.meter.ok i{background:var(--ok)} .meter.warn i{background:var(--warn)} .meter.bad i{background:var(--bad)}
+.meter b{position:absolute;top:-3px;bottom:-3px;left:80%;width:2px;background:var(--ink);opacity:.55}
+.seg-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:.84rem;color:var(--muted)}
+.seg-foot button{padding:4px 12px;font-size:.86rem}
+.seg-foot label{display:flex;align-items:center;gap:6px}
+.seg-foot input{width:78px;padding:4px 8px;font-family:var(--f-mono);font-size:.84rem}
+.meas{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+#copyOut{min-height:120px;font-family:var(--f-mono);font-size:.8rem}
+audio{width:100%}
+.dl{font-weight:600;color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<header class="top">
+  <h1>ห้องพากย์ TTS</h1>
+  <p>วางสคริปต์ที่มีช่วงเวลา แยกเป็นช่วง ฟังทีละช่วงหรือทั้งคลิป แล้วปรับความเร็วให้พอดีกับเวลาในคลิป</p>
+</header>
+
+<main class="wrap">
+  <section class="panel" aria-labelledby="h-script">
+    <h2 class="step" id="h-script"><b>1</b> วางสคริปต์</h2>
+    <textarea id="script" spellcheck="false" aria-label="สคริปต์พากย์"></textarea>
+    <p class="hint">รูปแบบที่อ่านได้: <code>0:00–0:05 [แท็บ] ภาพบนจอ [แท็บ] บทพากย์</code> ทีละบรรทัด (คัดลอกตารางจาก Word, Google Docs หรือ Notion มาวางได้เลย) ถ้าไม่มีเวลา จะแยกตามบรรทัด</p>
+    <div class="row">
+      <button id="parseBtn" type="button">แยกเป็นช่วงพากย์</button>
+      <button id="sampleBtn" type="button" class="ghost">โหลดสคริปต์ตัวอย่าง</button>
+      <button id="clearBtn" type="button" class="quiet">ล้าง</button>
+    </div>
+
+    <h2 class="step"><b>2</b> เลือกเสียง</h2>
+    <div id="voiceNote" class="notice" hidden></div>
+    <div class="field">
+      <label for="voice">เสียงที่มีในเครื่องนี้</label>
+      <select id="voice"></select>
+    </div>
+    <div class="field">
+      <span class="lbl">ความเร็วหลัก</span>
+      <div class="slider"><input type="range" id="rate" min="0.6" max="2" step="0.05" value="1" aria-label="ความเร็วหลัก"><output id="rateOut">1.00×</output></div>
+    </div>
+    <div class="field">
+      <span class="lbl">ระดับเสียง (สูง/ต่ำ)</span>
+      <div class="slider"><input type="range" id="pitch" min="0.5" max="1.5" step="0.05" value="1" aria-label="ระดับเสียง"><output id="pitchOut">1.00</output></div>
+    </div>
+    <div class="field">
+      <span class="lbl">เว้นระหว่างช่วง (โหมดต่อเนื่อง)</span>
+      <div class="slider"><input type="range" id="gap" min="0" max="1500" step="50" value="300" aria-label="เว้นระหว่างช่วง"><output id="gapOut">0.30 วิ</output></div>
+    </div>
+    <label class="check"><input type="checkbox" id="krub"> <span>เปลี่ยน "ครับ" เป็น "ค่ะ" ตอนอ่าน (ใช้เมื่อเลือกเสียงผู้หญิง สคริปต์เดิมไม่ถูกแก้)</span></label>
+    <details id="pronBox">
+      <summary>คำอ่านเฉพาะ (แก้คำที่เครื่องอ่านผิด)</summary>
+      <p class="hint" style="margin-top:6px">หนึ่งบรรทัดต่อหนึ่งคำ รูปแบบ <code>คำในสคริปต์ = คำที่ให้อ่าน</code></p>
+      <textarea id="pron" spellcheck="false" aria-label="คำอ่านเฉพาะ"></textarea>
+    </details>
+  </section>
+
+  <div class="right">
+    <section class="transport" aria-label="ควบคุมการเล่น">
+      <div class="clockrow">
+        <div id="clock">0:00.0 <small>/ 0:00.0</small></div>
+        <div id="summary">ยังไม่มีช่วงพากย์</div>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+      <div class="row">
+        <button id="playTimeline" type="button">▶ เล่นตามเวลาในคลิป</button>
+        <button id="playCont" type="button" class="ghost">▶ เล่นต่อเนื่อง</button>
+        <button id="stopBtn" type="button" class="quiet" disabled>■ หยุด</button>
+        <button id="fitBtn" type="button" class="ghost" disabled>ปรับความเร็วให้พอดีเวลา</button>
+        <button id="resetBtn" type="button" class="quiet">รีเซ็ตความเร็วรายช่วง</button>
+      </div>
+      <div id="msg" class="notice" hidden></div>
+    </section>
+
+    <ol id="segs" aria-label="ช่วงพากย์"></ol>
+
+    <section class="panel" aria-labelledby="h-out">
+      <h2 class="step" id="h-out"><b>3</b> เอาเสียงไปใช้ใน CapCut</h2>
+      <div id="recLocal" hidden>
+        <p class="hint">อัดเสียงที่เล่นตามเวลาในคลิปเป็นไฟล์ WAV (ฟีเจอร์ทดลอง) กดแล้วเบราว์เซอร์จะถามให้แชร์ ให้เลือกแท็บนี้และเปิด "แชร์เสียงในแท็บ" ด้วย</p>
+        <div class="row" style="margin-top:8px">
+          <button id="recBtn" type="button" class="rec">● อัดเป็นไฟล์ WAV</button>
+        </div>
+        <div id="recOut" class="field" style="margin-top:10px" hidden></div>
+      </div>
+      <div id="recFramed" class="notice" hidden>การอัดเป็นไฟล์ใช้ได้เฉพาะตอนเปิดไฟล์ HTML นี้ในเบราว์เซอร์ของเครื่องโดยตรง ในหน้านี้ใช้วิธีอัดหน้าจอแทนได้ (ดูด้านล่าง)</div>
+      <p class="hint"><b>วิธีที่ชัวร์ที่สุด:</b> เปิดหน้านี้ในมือถือ เปิดอัดหน้าจอ (iPhone อัดเสียงในเครื่องติดมาด้วย) กด "เล่นตามเวลาในคลิป" จบแล้วนำคลิปที่อัดเข้า CapCut แล้วแยกเสียงออกมา (Extract audio) เสียงจะตรงเวลากับคลิปเลย</p>
+      <div class="row">
+        <button id="copyText" type="button" class="ghost">คัดลอกบทพากย์ทั้งหมด</button>
+        <button id="copySrt" type="button" class="ghost">คัดลอกซับไตเติล (SRT)</button>
+      </div>
+      <textarea id="copyOut" readonly hidden aria-label="ข้อความสำหรับคัดลอก"></textarea>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+"use strict";
+const KEY = "tts-studio-v1";
+const $ = (s) => document.querySelector(s);
+
+const SAMPLE = [
+"สคริปต์พากย์ — โรงงานคำนวณภาษี (ฉบับรวมสิทธิลดหย่อน)",
+"เคสตัวอย่าง: มนุษย์เงินเดือน 60,000 บาท/เดือน, โสด, ภาษีปี 2569",
+"",
+"ภาค 1: ภาษีตั้งต้น (0:00–0:56)",
+"เวลา\tภาพบนจอ\tบทพากย์",
+"0:00–0:05\tHook: ป้าย \"โรงงานคำนวณภาษี\"\tเงินเดือนหกหมื่น ต้องเสียภาษีปีละเท่าไหร่? วันนี้มาดูผ่านโรงงานคำนวณภาษีกันครับ",
+"0:05–0:11\tกล่องวัตถุดิบ 720,000\tวัตถุดิบตั้งต้นคือเงินได้ทั้งปี หกหมื่นคูณสิบสองเดือน ได้เจ็ดแสนสองหมื่นบาท",
+"0:11–0:22\tสถานีที่ 1: หักค่าใช้จ่าย\tสถานีแรก หักค่าใช้จ่าย เงินเดือนหักได้ห้าสิบเปอร์เซ็นต์ ก็คือสามแสนหกหมื่น… แต่กฎหมายให้หักได้ไม่เกินแสนเดียว กล่องเลยเหลือหกแสนสองหมื่นบาท",
+"0:22–0:29\tสถานีที่ 2: ลดหย่อนส่วนตัว\tสถานีที่สอง ค่าลดหย่อนส่วนตัว ทุกคนได้อัตโนมัติหกหมื่นบาท เหลือห้าแสนหกหมื่น",
+"0:29–0:36\tสถานีที่ 3: ประกันสังคม\tสถานีที่สาม ประกันสังคม ปีนี้จ่ายสูงสุดเดือนละแปดร้อยเจ็ดสิบห้า ทั้งปีหนึ่งหมื่นห้าร้อย เหลือเงินได้สุทธิห้าแสนสี่หมื่นเก้าพันห้าร้อยบาท",
+"0:36–0:39\tกล่องขึ้นบันไดภาษี\tเงินได้สุทธิเข้าบันไดภาษี คิดทีละขั้น ไม่ได้คิดอัตราเดียวทั้งก้อน",
+"0:39–0:42\tขั้น 0%\tแสนห้าแรก ยกเว้นภาษี",
+"0:42–0:45\tขั้น 5%\tขั้นถัดไปแสนห้า คูณห้าเปอร์เซ็นต์ เจ็ดพันห้า",
+"0:45–0:47\tขั้น 10%\tอีกสองแสน คูณสิบเปอร์เซ็นต์ สองหมื่น",
+"0:47–0:50\tขั้น 15%\tที่เหลือสี่หมื่นเก้าพันห้า คูณสิบห้าเปอร์เซ็นต์ เจ็ดพันสี่ร้อยยี่สิบห้า",
+"0:50–0:52\tป้าย \"ภาษีทั้งปี 34,925\"\tรวมภาษีทั้งปีสามหมื่นสี่พันเก้าร้อยยี่สิบห้าบาท ตกเดือนละประมาณสองพันเก้าร้อย",
+"0:52–0:56\t\"ลดได้อีกไหม?\"\tแล้วลดได้อีกไหม? ได้ครับ ด้วยวาล์วลดหย่อนสามตัว",
+"",
+"ภาค 2: วาล์วลดหย่อน 3 ตัว (0:56–1:44)",
+"เวลา\tภาพบนจอ\tบทพากย์",
+"0:56–1:05\tวาล์วที่ 1: ครอบครัว\tวาล์วแรก ครอบครัว ได้ตามสถานะ ไม่ต้องจ่ายเงินเพิ่ม เช่น ดูแลพ่อแม่อายุหกสิบขึ้นไปที่รายได้ไม่เกินสามหมื่น ได้คนละสามหมื่นบาท",
+"1:05–1:14\tวาล์วที่ 2: ประกัน\tวาล์วที่สอง ประกัน ประกันชีวิตกับสุขภาพตัวเองรวมกันไม่เกินแสน ส่วนประกันสุขภาพพ่อแม่แยกได้อีกไม่เกินหนึ่งหมื่นห้า",
+"1:14–1:25\tวาล์วที่ 3: เกษียณ/ลงทุน\tวาล์วที่สาม ออมเพื่อเกษียณและลงทุน เพดานคิดเป็นเปอร์เซ็นต์ของรายได้ กลุ่มเกษียณรวมกันไม่เกินห้าแสน ส่วน Thai ESG แยกวงเงินต่างหาก",
+"1:25–1:32\tตัวอย่าง: ลดหย่อน 3 รายการ\tตัวอย่างเช่น ประกันสุขภาพสองหมื่นห้า ประกันบำนาญห้าหมื่น Thai ESG สองหมื่นห้า รวมแสนบาท",
+"1:32–1:35.5\tกราฟก่อน/หลัง\tภาษีลดจากสามหมื่นสี่พันเก้า เหลือสองหมื่นสองพันสี่ร้อยห้าสิบ ประหยัดได้หนึ่งหมื่นสองพันสี่ร้อยเจ็ดสิบห้าบาท",
+"1:35.5–1:39\tคำอธิบาย\tเพราะเงินก้อนนี้เคยโดนภาษีขั้นสิบห้ากับสิบเปอร์เซ็นต์ ยิ่งอยู่ขั้นสูง ยิ่งประหยัดได้มาก",
+"1:39–1:44\tCTA\tแต่เลือกจากเป้าหมายชีวิตก่อนนะครับ ภาษีที่ประหยัดได้คือโบนัส อยากรู้ว่าตัวเองใช้สิทธิไหนได้บ้าง ทักมาเช็กกันได้ครับ"
+].join("\n");
+
+const DEFAULT_PRON = [
+"Thai ESG = ไทย อีเอสจี",
+"RMF = อาร์เอ็มเอฟ",
+"SSF = เอสเอสเอฟ",
+"AIA = เอไอเอ",
+"MDRT = เอ็มดีอาร์ที",
+"% = เปอร์เซ็นต์"
+].join("\n");
+
+/* ---------- state + storage ---------- */
+let state = { segments: [] };
+function load(){ try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch(e){ return null; } }
+let saveT = null;
+function save(){
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        script: $("#script").value, pron: $("#pron").value,
+        voiceURI: $("#voice").value, rate: $("#rate").value, pitch: $("#pitch").value,
+        gap: $("#gap").value, krub: $("#krub").checked, segments: state.segments
+      }));
+    } catch(e){}
+  }, 250);
+}
+
+/* ---------- parsing ---------- */
+const TIME_RE = /^\s*(\d{1,2}):(\d{1,2}(?:\.\d+)?)\s*[–—\-~]\s*(\d{1,2}):(\d{1,2}(?:\.\d+)?)\s*(.*)$/;
+const SEC_RE = /^\s*(ภาค|ตอน|ช่วง|part|section|scene)\s*\d+/i;
+function parseScript(text){
+  const lines = text.split(/\r?\n/);
+  const out = []; let section = "";
+  for (const line of lines){
+    const m = TIME_RE.exec(line);
+    if (m){
+      const start = (+m[1]) * 60 + parseFloat(m[2]);
+      const end = (+m[3]) * 60 + parseFloat(m[4]);
+      const parts = m[5].split(/\t+|\s{2,}/).map(s => s.trim()).filter(Boolean);
+      const say = parts.length ? parts.pop() : "";
+      if (!say) continue;
+      out.push({ section, start, end, visual: parts.join(" · "), text: say, mult: 1, measured: null, measuredAt: null });
+    } else if (SEC_RE.test(line)){
+      section = line.trim();
+    }
+  }
+  if (out.length) return out;
+  return lines.map(s => s.trim()).filter(Boolean).map(t => ({ section: "", start: null, end: null, visual: "", text: t, mult: 1, measured: null, measuredAt: null }));
+}
+
+/* ---------- text prep ---------- */
+function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function pronRules(){
+  return $("#pron").value.split(/\r?\n/).map(l => {
+    const i = l.indexOf("=");
+    if (i < 1) return null;
+    const from = l.slice(0, i).trim(), to = l.slice(i + 1).trim();
+    return from ? [new RegExp(escRe(from), "gi"), " " + to + " "] : null;
+  }).filter(Boolean);
+}
+function prep(text){
+  let t = text.replace(/…|\.\.\./g, " ");
+  for (const [re, to] of pronRules()) t = t.replace(re, to);
+  if ($("#krub").checked) t = t.replace(/นะครับ/g, "นะคะ").replace(/ไหมครับ/g, "ไหมคะ").replace(/ครับ/g, "ค่ะ");
+  return t.replace(/\s+/g, " ").trim();
+}
+function chunk(text, max){
+  max = max || 180;
+  if (text.length <= max) return text ? [text] : [];
+  const words = text.split(" "); const out = []; let cur = "";
+  for (const w of words){
+    if ((cur + " " + w).trim().length > max && cur){ out.push(cur.trim()); cur = w; }
+    else cur += " " + w;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/* ---------- formatting ---------- */
+function fmt(t){ if (t == null || isNaN(t)) return "–"; const m = Math.floor(t / 60); const s = t - m * 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1); }
+function fmtSrt(t){ const ms = Math.round(t * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, r = ms % 1000; const p = (n, l) => String(n).padStart(l, "0"); return p(h,2) + ":" + p(m,2) + ":" + p(s,2) + "," + p(r,3); }
+function clampRate(r){ return Math.max(0.5, Math.min(2.5, r)); }
+
+/* ---------- voices ---------- */
+const synth = window.speechSynthesis;
+let voices = [];
+function loadVoices(){
+  if (!synth) return;
+  voices = synth.getVoices();
+  const sel = $("#voice"); const keep = sel.value || (saved && saved.voiceURI) || "";
+  sel.innerHTML = "";
+  const th = voices.filter(v => /^th/i.test(v.lang));
+  const other = voices.filter(v => !/^th/i.test(v.lang));
+  const addGroup = (label, list) => {
+    if (!list.length) return;
+    const g = document.createElement("optgroup"); g.label = label;
+    list.forEach(v => { const o = document.createElement("option"); o.value = v.voiceURI; o.textContent = v.name + " (" + v.lang + ")" + (v.localService ? "" : " · ออนไลน์"); g.appendChild(o); });
+    sel.appendChild(g);
+  };
+  addGroup("ภาษาไทย", th); addGroup("ภาษาอื่น", other);
+  let pick = voices.find(v => v.voiceURI === keep);
+  if (!pick) pick = th.find(v => /niwat/i.test(v.name)) || th.find(v => /premwadee|natural|online/i.test(v.name)) || th[0] || voices[0];
+  if (pick) sel.value = pick.voiceURI;
+  const note = $("#voiceNote");
+  if (!voices.length){ note.hidden = false; note.textContent = "ยังไม่พบเสียงในเบราว์เซอร์นี้ รอสักครู่ หรือลองเปิดด้วย Microsoft Edge, Chrome หรือ Safari บน iPhone"; }
+  else if (!th.length){ note.hidden = false; note.textContent = "เครื่องนี้ไม่มีเสียงภาษาไทย แนะนำเปิดด้วย Microsoft Edge (มีเสียงไทยแบบ Natural ทั้งชายและหญิง) หรือ Safari บน iPhone/iPad"; }
+  else { note.hidden = false; note.className = "notice ok"; note.textContent = "พบเสียงภาษาไทย " + th.length + " เสียง" + (th.some(v => /natural|online/i.test(v.name)) ? " มีเสียงแบบ Natural ให้เลือก" : " ถ้าอยากได้เสียงที่เป็นธรรมชาติกว่านี้ ลองเปิดด้วย Microsoft Edge"); }
+}
+function currentVoice(){ return voices.find(v => v.voiceURI === $("#voice").value) || null; }
+
+/* ---------- speaking ---------- */
+let stopped = false, busy = false, sleepers = [], refs = [], activeFinish = null;
+function sleep(ms){ return new Promise(res => { const t = setTimeout(res, ms); sleepers.push(() => { clearTimeout(t); res(); }); }); }
+function speakText(text, rate){
+  return new Promise(resolve => {
+    const chunks = chunk(text);
+    if (!chunks.length || !synth) return resolve(0);
+    let done = false, t0 = null; const tCall = performance.now();
+    const finish = v => { if (done) return; done = true; activeFinish = null; resolve(v); };
+    activeFinish = () => finish(null);
+    const v = currentVoice(); refs = [];
+    chunks.forEach((c, k) => {
+      const u = new SpeechSynthesisUtterance(c);
+      if (v){ u.voice = v; u.lang = v.lang; } else u.lang = "th-TH";
+      u.rate = rate; u.pitch = +$("#pitch").value;
+      u.onstart = () => { if (t0 === null) t0 = performance.now(); };
+      u.onend = () => { if (k === chunks.length - 1) finish((performance.now() - (t0 ?? tCall)) / 1000); };
+      u.onerror = e => {
+        if (e.error === "interrupted" || e.error === "canceled") finish(null);
+        else { showMsg("เครื่องอ่านเสียงไม่สำเร็จ (" + e.error + ") ลองเลือกเสียงอื่น หรือกดเล่นใหม่", "bad"); finish(null); }
+      };
+      refs.push(u); synth.speak(u);
+    });
+  });
+}
+function stopAll(){
+  stopped = true;
+  sleepers.splice(0).forEach(f => f());
+  if (synth) synth.cancel();
+  if (activeFinish) activeFinish();
+}
+
+/* ---------- rendering ---------- */
+function target(s){ return s.start != null && s.end != null ? Math.max(0.1, s.end - s.start) : null; }
+function estimate(s){ if (s.measured == null) return null; const eff = clampRate(+$("#rate").value * (s.mult || 1)); return s.measured * s.measuredAt / eff; }
+function status(s){
+  const tg = target(s), es = estimate(s);
+  if (es == null) return { cls: "", label: "ยังไม่ได้วัด", ratio: null };
+  if (tg == null) return { cls: "", label: "ยาว " + es.toFixed(1) + " วิ", ratio: null };
+  const r = es / tg;
+  if (r > 1.08) return { cls: "bad", label: "ยาวเกิน " + (es - tg).toFixed(1) + " วิ", ratio: r };
+  if (r > 1.0) return { cls: "warn", label: "เกินนิด " + (es - tg).toFixed(1) + " วิ", ratio: r };
+  if (r < 0.6) return { cls: "warn", label: "สั้น เหลือ " + (tg - es).toFixed(1) + " วิ", ratio: r };
+  return { cls: "ok", label: "พอดี", ratio: r };
+}
+function renderSegs(){
+  const ol = $("#segs"); ol.innerHTML = "";
+  let lastSec = null;
+  state.segments.forEach((s, i) => {
+    if (s.section && s.section !== lastSec){ const h = document.createElement("li"); h.className = "sec"; h.textContent = s.section; ol.appendChild(h); lastSec = s.section; }
+    const li = document.createElement("li"); li.className = "seg"; li.id = "seg-" + i;
+    const tg = target(s);
+    li.innerHTML =
+      '<div class="seg-head">' +
+        (s.start != null ? '<span class="tc">' + fmt(s.start) + " – " + fmt(s.end) + "</span>" : '<span class="tc">ช่วงที่ ' + (i + 1) + "</span>") +
+        (tg != null ? '<span class="dur">' + tg.toFixed(1) + " วิ</span>" : "") +
+        '<span class="chip"></span>' +
+      "</div>" +
+      (s.visual ? '<div class="visual"></div>' : "") +
+      '<textarea class="say" rows="2" id="say-' + i + '" aria-label="บทพากย์ช่วงที่ ' + (i + 1) + '"></textarea>' +
+      (tg != null ? '<div class="meter" title="เส้นตั้ง = ความยาวช่วงในคลิป"><i></i><b></b></div>' : "") +
+      '<div class="seg-foot">' +
+        '<button type="button" class="play">▶ ฟังช่วงนี้</button>' +
+        '<label>ความเร็ว × <input type="number" id="mult-' + i + '" min="0.5" max="2" step="0.05"></label>' +
+        '<span class="meas"></span>' +
+      "</div>";
+    if (s.visual) li.querySelector(".visual").textContent = "ภาพบนจอ: " + s.visual;
+    const ta = li.querySelector(".say"); ta.value = s.text;
+    ta.addEventListener("input", () => { s.text = ta.value; s.measured = null; updateSeg(i); save(); });
+    const mi = li.querySelector("input[type=number]"); mi.value = (s.mult || 1).toFixed(2);
+    mi.addEventListener("change", () => { const v = parseFloat(mi.value); s.mult = isNaN(v) ? 1 : Math.max(0.5, Math.min(2, v)); mi.value = s.mult.toFixed(2); updateSeg(i); summary(); save(); });
+    li.querySelector(".play").addEventListener("click", () => playOne(i));
+    ol.appendChild(li);
+    updateSeg(i);
+  });
+  summary();
+}
+function updateSeg(i){
+  const s = state.segments[i]; const li = document.getElementById("seg-" + i); if (!li) return;
+  const st = status(s);
+  const chip = li.querySelector(".chip"); chip.className = "chip " + st.cls; chip.textContent = st.label;
+  const meter = li.querySelector(".meter");
+  if (meter){ meter.className = "meter " + st.cls; meter.querySelector("i").style.width = (st.ratio == null ? 0 : Math.min(st.ratio / 1.25, 1) * 100) + "%"; }
+  const es = estimate(s);
+  li.querySelector(".meas").textContent = es == null ? "" : "เสียงยาว ≈ " + es.toFixed(1) + " วิ" + (s.lateBy > 0.15 ? " · รอบล่าสุดล้นไป " + s.lateBy.toFixed(1) + " วิ" : "");
+  const mi = li.querySelector("input[type=number]"); if (document.activeElement !== mi) mi.value = (s.mult || 1).toFixed(2);
+}
+function totalEnd(){ const ends = state.segments.map(s => s.end).filter(e => e != null); return ends.length ? Math.max(...ends) : 0; }
+function summary(){
+  const segs = state.segments; const n = segs.length;
+  const measured = segs.filter(s => s.measured != null).length;
+  const over = segs.filter(s => { const c = status(s).cls; return c === "bad"; }).length;
+  const end = totalEnd();
+  $("#clock").innerHTML = "0:00.0 <small>/ " + fmt(end) + "</small>";
+  $("#summary").textContent = !n ? "ยังไม่มีช่วงพากย์" :
+    n + " ช่วง · วัดเวลาแล้ว " + measured + "/" + n + (measured ? " · ยาวเกินเวลา " + over + " ช่วง" : " · กดเล่นหนึ่งรอบเพื่อวัดความยาวเสียง");
+  $("#fitBtn").disabled = busy || !segs.some(s => s.measured != null && target(s) != null);
+  $("#playTimeline").disabled = busy || !n; $("#playCont").disabled = busy || !n;
+}
+function showMsg(text, kind){ const m = $("#msg"); if (!text){ m.hidden = true; return; } m.hidden = false; m.className = "notice " + (kind || ""); m.textContent = text; }
+function markActive(i){
+  document.querySelectorAll(".seg.active").forEach(e => e.classList.remove("active"));
+  const li = document.getElementById("seg-" + i);
+  if (li){ li.classList.add("active"); const r = li.getBoundingClientRect(); if (r.top < 140 || r.bottom > innerHeight) li.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+}
+
+/* ---------- clock ---------- */
+let clockRAF = null;
+function startClock(t0){
+  const end = totalEnd();
+  const tick = () => { const t = (performance.now() - t0) / 1000; $("#clock").innerHTML = fmt(t) + " <small>/ " + fmt(end) + "</small>"; $("#prog").style.width = (end ? Math.min(t / end, 1) * 100 : 0) + "%"; clockRAF = requestAnimationFrame(tick); };
+  tick();
+}
+function stopClock(){ cancelAnimationFrame(clockRAF); $("#prog").style.width = "0%"; }
+
+/* ---------- playback ---------- */
+function setBusy(b){ busy = b; $("#stopBtn").disabled = !b; $("#parseBtn").disabled = b; summary(); }
+async function playOne(i){
+  if (!synth){ showMsg("เบราว์เซอร์นี้ไม่รองรับการอ่านออกเสียง ลองเปิดด้วย Edge, Chrome หรือ Safari", "bad"); return; }
+  if (busy) stopAll();
+  await sleep(60); stopped = false; setBusy(true); showMsg("");
+  const s = state.segments[i]; const r = clampRate(+$("#rate").value * (s.mult || 1));
+  markActive(i);
+  const d = await speakText(prep(s.text), r);
+  if (d != null && d > 0){ s.measured = d; s.measuredAt = r; s.lateBy = 0; }
+  markActive(-1); setBusy(false); updateSeg(i); summary(); save();
+}
+async function playAll(mode){
+  if (!synth){ showMsg("เบราว์เซอร์นี้ไม่รองรับการอ่านออกเสียง ลองเปิดด้วย Edge, Chrome หรือ Safari", "bad"); return false; }
+  if (busy) stopAll();
+  await sleep(80); stopped = false; setBusy(true); showMsg("");
+  const segs = state.segments; const gap = +$("#gap").value; const t0 = performance.now();
+  startClock(t0);
+  for (let i = 0; i < segs.length; i++){
+    if (stopped) break;
+    const s = segs[i];
+    if (mode === "timeline" && s.start != null){ const w = t0 + s.start * 1000 - performance.now(); if (w > 0) await sleep(w); }
+    if (stopped) break;
+    markActive(i);
+    const r = clampRate(+$("#rate").value * (s.mult || 1));
+    const d = await speakText(prep(s.text), r);
+    if (d == null || stopped) break;
+    if (d > 0){ s.measured = d; s.measuredAt = r; }
+    s.lateBy = (mode === "timeline" && s.end != null) ? Math.max(0, (performance.now() - t0) / 1000 - s.end) : 0;
+    updateSeg(i);
+    if (mode !== "timeline" && i < segs.length - 1) await sleep(gap);
+  }
+  const finished = !stopped;
+  stopClock(); markActive(-1); setBusy(false); summary(); save();
+  if (finished){
+    const over = segs.filter(s => status(s).cls === "bad").length;
+    showMsg(over ? "เล่นจบแล้ว มี " + over + " ช่วงที่เสียงยาวกว่าเวลาในคลิป กด \"ปรับความเร็วให้พอดีเวลา\" แล้วเล่นตามเวลาอีกรอบเพื่อเช็ค" : "เล่นจบแล้ว ทุกช่วงอยู่ในเวลา", over ? "" : "ok");
+  }
+  return finished;
+}
+function autoFit(){
+  const base = +$("#rate").value; let tooLong = 0, changed = 0;
+  state.segments.forEach(s => {
+    const tg = target(s); if (s.measured == null || tg == null) return;
+    const need = s.measured * s.measuredAt / (base * tg * 0.94);
+    let m = Math.max(0.85, Math.min(1.8, Math.round(Math.max(1, need) * 20) / 20));
+    if (need > 1.8) tooLong++;
+    if (Math.abs(m - (s.mult || 1)) > 0.001) changed++;
+    s.mult = m;
+  });
+  renderSegs(); save();
+  showMsg("ปรับแล้ว " + changed + " ช่วง (เร่งเฉพาะช่วงที่ยาวเกิน ไม่ชะลอช่วงที่สั้น)" + (tooLong ? " มี " + tooLong + " ช่วงที่ต้องเร็วเกิน 1.8× ควรตัดบทให้สั้นลง" : "") + " ความเร็วจริงแต่ละเสียงไม่ได้เป็นเส้นตรง ลองกด \"เล่นตามเวลาในคลิป\" เช็คอีกรอบ", tooLong ? "bad" : "ok");
+}
+
+/* ---------- copy ---------- */
+function copy(text, label){
+  const out = $("#copyOut");
+  const fallback = () => { out.hidden = false; out.value = text; out.focus(); out.select(); showMsg("คัดลอกอัตโนมัติไม่ได้ เลือกข้อความในกล่องด้านล่างไว้ให้แล้ว กด Ctrl+C หรือ ⌘+C", ""); };
+  try {
+    navigator.clipboard.writeText(text).then(() => { out.hidden = true; showMsg("คัดลอก" + label + "แล้ว", "ok"); }, fallback);
+  } catch(e){ fallback(); }
+}
+function srt(){
+  return state.segments.filter(s => s.start != null).map((s, k) => (k + 1) + "\n" + fmtSrt(s.start) + " --> " + fmtSrt(s.end) + "\n" + s.text.replace(/…/g, "...")).join("\n\n") + "\n";
+}
+
+/* ---------- recording (local file only) ---------- */
+let framed = true;
+try { framed = window.self !== window.top; } catch(e){ framed = true; }
+function toWav(buf){
+  const ch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, len = buf.length;
+  const dv = new DataView(new ArrayBuffer(44 + len * ch * 2));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); dv.setUint32(4, 36 + len * ch * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, ch, true); dv.setUint32(24, sr, true);
+  dv.setUint32(28, sr * ch * 2, true); dv.setUint16(32, ch * 2, true); dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, len * ch * 2, true);
+  const data = []; for (let c = 0; c < ch; c++) data.push(buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++){ const v = Math.max(-1, Math.min(1, data[c][i])); dv.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2; }
+  return new Blob([dv], { type: "audio/wav" });
+}
+async function record(){
+  const out = $("#recOut");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder){ showMsg("เบราว์เซอร์นี้อัดเสียงแท็บไม่ได้ ใช้วิธีอัดหน้าจอแทน", "bad"); return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false }, preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "include" });
+  } catch(e){ showMsg("ยกเลิกการแชร์ หรือเบราว์เซอร์ไม่อนุญาต ลองใหม่แล้วเลือกแท็บนี้", ""); return; }
+  const tracks = stream.getAudioTracks();
+  if (!tracks.length){ stream.getTracks().forEach(t => t.stop()); showMsg("ไม่ได้เสียงมาด้วย ตอนแชร์ต้องเลือกแท็บนี้ และเปิดสวิตช์ \"แชร์เสียงในแท็บ\"", "bad"); return; }
+  const chunks = []; const rec = new MediaRecorder(new MediaStream(tracks));
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stoppedP = new Promise(r => { rec.onstop = r; });
+  rec.start(250);
+  showMsg("กำลังอัด… อย่าสลับแท็บ", "");
+  await playAll("timeline");
+  await sleep(600);
+  rec.stop(); await stoppedP; stream.getTracks().forEach(t => t.stop());
+  const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+  out.hidden = false; out.innerHTML = "";
+  let file = blob, name = "voiceover.webm", peak = null;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const d = buf.getChannelData(0); peak = 0; for (let i = 0; i < d.length; i += 64) peak = Math.max(peak, Math.abs(d[i]));
+    file = toWav(buf); name = "voiceover.wav"; ctx.close();
+  } catch(e){}
+  const url = URL.createObjectURL(file);
+  const au = document.createElement("audio"); au.controls = true; au.src = url;
+  const a = document.createElement("a"); a.href = url; a.download = name; a.className = "dl"; a.textContent = "ดาวน์โหลด " + name;
+  out.appendChild(au); out.appendChild(a);
+  if (peak !== null && peak < 0.01) showMsg("ไฟล์ที่อัดได้ไม่มีเสียง แปลว่าเบราว์เซอร์นี้ไม่ส่งเสียงอ่านผ่านแท็บ ใช้วิธีอัดหน้าจอบนมือถือแทนนะ", "bad");
+  else showMsg("อัดเสร็จแล้ว ฟังเช็คก่อน แล้วกดดาวน์โหลดไปวางใน CapCut", "ok");
+}
+
+/* ---------- wire up ---------- */
+const saved = load();
+$("#script").value = saved && saved.script != null ? saved.script : SAMPLE;
+$("#pron").value = saved && saved.pron != null ? saved.pron : DEFAULT_PRON;
+if (saved){
+  if (saved.rate) $("#rate").value = saved.rate;
+  if (saved.pitch) $("#pitch").value = saved.pitch;
+  if (saved.gap != null) $("#gap").value = saved.gap;
+  $("#krub").checked = !!saved.krub;
+}
+state.segments = saved && Array.isArray(saved.segments) && saved.segments.length ? saved.segments : parseScript($("#script").value);
+
+const outs = () => { $("#rateOut").textContent = (+$("#rate").value).toFixed(2) + "×"; $("#pitchOut").textContent = (+$("#pitch").value).toFixed(2); $("#gapOut").textContent = (+$("#gap").value / 1000).toFixed(2) + " วิ"; };
+outs();
+$("#rate").addEventListener("input", () => { outs(); state.segments.forEach((_, i) => updateSeg(i)); summary(); save(); });
+$("#pitch").addEventListener("input", () => { outs(); save(); });
+$("#gap").addEventListener("input", () => { outs(); save(); });
+$("#krub").addEventListener("change", () => { state.segments.forEach(s => s.measured = null); renderSegs(); save(); });
+$("#pron").addEventListener("input", save);
+$("#voice").addEventListener("change", () => { state.segments.forEach(s => s.measured = null); renderSegs(); save(); });
+$("#script").addEventListener("input", save);
+$("#parseBtn").addEventListener("click", () => {
+  state.segments = parseScript($("#script").value); renderSegs(); save();
+  const timed = state.segments.filter(s => s.start != null).length;
+  showMsg(state.segments.length ? "แยกได้ " + state.segments.length + " ช่วง" + (timed ? " (มีเวลากำกับ " + timed + " ช่วง)" : " (ไม่พบเวลา แยกตามบรรทัดให้แทน)") : "ไม่พบข้อความ ลองวางสคริปต์ใหม่", state.segments.length ? "ok" : "bad");
+});
+$("#sampleBtn").addEventListener("click", () => { $("#script").value = SAMPLE; $("#parseBtn").click(); });
+$("#clearBtn").addEventListener("click", () => { stopAll(); $("#script").value = ""; state.segments = []; renderSegs(); save(); $("#script").focus(); });
+$("#playTimeline").addEventListener("click", () => playAll("timeline"));
+$("#playCont").addEventListener("click", () => playAll("continuous"));
+$("#stopBtn").addEventListener("click", () => { stopAll(); });
+$("#fitBtn").addEventListener("click", autoFit);
+$("#resetBtn").addEventListener("click", () => { state.segments.forEach(s => s.mult = 1); renderSegs(); save(); showMsg("รีเซ็ตความเร็วรายช่วงเป็น 1.00× แล้ว", "ok"); });
+$("#copyText").addEventListener("click", () => copy(state.segments.map(s => s.text).join("\n"), "บทพากย์"));
+$("#copySrt").addEventListener("click", () => copy(srt(), "ซับไตเติล SRT "));
+if (framed) $("#recFramed").hidden = false; else { $("#recLocal").hidden = false; $("#recBtn").addEventListener("click", record); }
+
+renderSegs();
+if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; setTimeout(loadVoices, 800); }
+else { const n = $("#voiceNote"); n.hidden = false; n.className = "notice bad"; n.textContent = "เบราว์เซอร์นี้ไม่รองรับการอ่านออกเสียง ลองเปิดด้วย Microsoft Edge, Chrome หรือ Safari"; }
+window.__tts = { parseScript, prep, srt };
+})();
+</script>
+
+</html>
