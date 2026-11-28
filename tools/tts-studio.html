@@ -108,11 +108,26 @@ summary{cursor:pointer;font-weight:500}
 audio{width:100%}
 .dl{font-weight:600;color:var(--accent)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.engines{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.engine{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;background:var(--sunk)}
+.engine input{position:absolute;opacity:0;pointer-events:none}
+.engine strong{font-family:var(--f-head);font-size:.95rem}
+.engine span{font-size:.78rem;color:var(--muted)}
+.engine:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);background:var(--surface)}
+.engine:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.engine:has(input:disabled){opacity:.5;cursor:not-allowed}
+.keyrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+input[type=password],input[type=text]{font:inherit;font-family:var(--f-mono);font-size:.85rem;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+.usage{font-size:.84rem;border:1px dashed var(--line);border-radius:6px;padding:9px 12px;display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}
+.usage .bar{height:5px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.usage .bar i{display:block;height:100%;width:0;background:var(--accent)}
+.steps{margin:8px 0 0;padding-left:20px;font-size:.86rem;display:flex;flex-direction:column;gap:4px}
+.steps code,.hint code{font-family:var(--f-mono);font-size:.8rem}
 </style>
 
 <header class="top">
   <h1>ห้องพากย์ TTS</h1>
-  <p>วางสคริปต์ที่มีช่วงเวลา แยกเป็นช่วง ฟังทีละช่วงหรือทั้งคลิป แล้วปรับความเร็วให้พอดีกับเวลาในคลิป</p>
+  <p>วางสคริปต์ที่มีช่วงเวลา สร้างเสียงพากย์ทีละช่วง แล้วรวมเป็นไฟล์เดียวที่ตรงเวลากับคลิป</p>
 </header>
 
 <main class="wrap">
@@ -127,21 +142,66 @@ audio{width:100%}
     </div>
 
     <h2 class="step"><b>2</b> เลือกเสียง</h2>
-    <div id="voiceNote" class="notice" hidden></div>
-    <div class="field">
-      <label for="voice">เสียงที่มีในเครื่องนี้</label>
-      <select id="voice"></select>
+    <div class="engines" role="radiogroup" aria-label="เครื่องสร้างเสียง">
+      <label class="engine"><input type="radio" name="engine" id="engGoogle" value="google"><strong>Google Chirp 3 HD</strong><span>เสียงธรรมชาติ ได้ไฟล์ WAV</span></label>
+      <label class="engine"><input type="radio" name="engine" id="engDevice" value="device"><strong>เสียงในเครื่อง</strong><span>ฟรี ฟังอย่างเดียว</span></label>
     </div>
+
+    <div id="gPanel" class="field" style="gap:12px">
+      <div id="gFramed" class="notice" hidden>Google ใช้ได้เฉพาะตอนเปิดไฟล์ <code>tts-studio.html</code> ในเครื่อง (หน้าลิงก์นี้ถูกบล็อกไม่ให้ต่อออกไปเว็บอื่น)</div>
+      <div class="field">
+        <label for="gKey">กุญแจ API ของ Google Cloud</label>
+        <div class="keyrow">
+          <input type="password" id="gKey" autocomplete="off" spellcheck="false" placeholder="AIza…">
+          <button type="button" id="gKeyShow" class="quiet">แสดง</button>
+        </div>
+        <label class="check"><input type="checkbox" id="gRemember" checked> <span>จำกุญแจไว้ในเบราว์เซอร์เครื่องนี้ (ไม่ส่งไปที่ไหนนอกจาก Google)</span></label>
+      </div>
+      <div class="row">
+        <button type="button" id="gTest">ทดสอบกุญแจ + โหลดรายชื่อเสียง</button>
+      </div>
+      <div class="field">
+        <label for="gVoice">เสียง Chirp 3 HD ภาษาไทย</label>
+        <select id="gVoice"></select>
+      </div>
+      <div class="row"><button type="button" id="gSample" class="ghost">▶ ฟังตัวอย่างเสียงนี้</button></div>
+      <div class="usage" aria-live="polite">
+        <div id="gUsageText">เดือนนี้ใช้ไป 0 / 1,000,000 ตัวอักษร</div>
+        <div class="bar"><i id="gUsageBar"></i></div>
+        <div id="gCostText" class="hint"></div>
+      </div>
+      <details>
+        <summary>วิธีขอกุญแจ API (สรุป)</summary>
+        <ol class="steps">
+          <li>เข้า <code>console.cloud.google.com</code> แล้วสร้างโปรเจกต์ใหม่</li>
+          <li>ผูก Billing (บัตรเครดิต) กับโปรเจกต์</li>
+          <li>ไปที่ APIs &amp; Services → Library ค้นหา <code>Cloud Text-to-Speech API</code> แล้วกด Enable</li>
+          <li>ไปที่ Credentials → Create credentials → API key แล้วคัดลอกมาวางด้านบน</li>
+          <li>แก้กุญแจ: API restrictions เลือกเฉพาะ Cloud Text-to-Speech API ส่วน Application restrictions ตั้งเป็น None</li>
+          <li>ตั้ง Budget alert ในเมนู Billing เผื่อใช้เกินงบ</li>
+        </ol>
+        <p class="hint" style="margin-top:6px">คู่มือละเอียดอยู่ในไฟล์ <code>GOOGLE-TTS-SETUP.md</code> ข้างไฟล์นี้</p>
+      </details>
+    </div>
+
+    <div id="dPanel" class="field" style="gap:12px" hidden>
+      <div id="voiceNote" class="notice" hidden></div>
+      <div class="field">
+        <label for="voice">เสียงที่มีในเครื่องนี้</label>
+        <select id="voice"></select>
+      </div>
+      <div class="field">
+        <span class="lbl">ระดับเสียง (สูง/ต่ำ)</span>
+        <div class="slider"><input type="range" id="pitch" min="0.5" max="1.5" step="0.05" value="1" aria-label="ระดับเสียง"><output id="pitchOut">1.00</output></div>
+      </div>
+    </div>
+
     <div class="field">
       <span class="lbl">ความเร็วหลัก</span>
       <div class="slider"><input type="range" id="rate" min="0.6" max="2" step="0.05" value="1" aria-label="ความเร็วหลัก"><output id="rateOut">1.00×</output></div>
     </div>
     <div class="field">
-      <span class="lbl">ระดับเสียง (สูง/ต่ำ)</span>
-      <div class="slider"><input type="range" id="pitch" min="0.5" max="1.5" step="0.05" value="1" aria-label="ระดับเสียง"><output id="pitchOut">1.00</output></div>
-    </div>
-    <div class="field">
-      <span class="lbl">เว้นระหว่างช่วง (โหมดต่อเนื่อง)</span>
+      <span class="lbl">เว้นระหว่างช่วง (เมื่อสคริปต์ไม่มีเวลา หรือเล่นแบบต่อเนื่อง)</span>
       <div class="slider"><input type="range" id="gap" min="0" max="1500" step="50" value="300" aria-label="เว้นระหว่างช่วง"><output id="gapOut">0.30 วิ</output></div>
     </div>
     <label class="check"><input type="checkbox" id="krub"> <span>เปลี่ยน "ครับ" เป็น "ค่ะ" ตอนอ่าน (ใช้เมื่อเลือกเสียงผู้หญิง สคริปต์เดิมไม่ถูกแก้)</span></label>
@@ -160,10 +220,12 @@ audio{width:100%}
       </div>
       <div class="progress" aria-hidden="true"><i id="prog"></i></div>
       <div class="row">
+        <button id="genBtn" type="button">สร้างเสียงทุกช่วง</button>
         <button id="playTimeline" type="button">▶ เล่นตามเวลาในคลิป</button>
         <button id="playCont" type="button" class="ghost">▶ เล่นต่อเนื่อง</button>
         <button id="stopBtn" type="button" class="quiet" disabled>■ หยุด</button>
         <button id="fitBtn" type="button" class="ghost" disabled>ปรับความเร็วให้พอดีเวลา</button>
+        <button id="dlBtn" type="button" class="ghost">⬇ ดาวน์โหลด WAV ทั้งคลิป</button>
         <button id="resetBtn" type="button" class="quiet">รีเซ็ตความเร็วรายช่วง</button>
       </div>
       <div id="msg" class="notice" hidden></div>
@@ -173,15 +235,18 @@ audio{width:100%}
 
     <section class="panel" aria-labelledby="h-out">
       <h2 class="step" id="h-out"><b>3</b> เอาเสียงไปใช้ใน CapCut</h2>
-      <div id="recLocal" hidden>
-        <p class="hint">อัดเสียงที่เล่นตามเวลาในคลิปเป็นไฟล์ WAV (ฟีเจอร์ทดลอง) กดแล้วเบราว์เซอร์จะถามให้แชร์ ให้เลือกแท็บนี้และเปิด "แชร์เสียงในแท็บ" ด้วย</p>
-        <div class="row" style="margin-top:8px">
-          <button id="recBtn" type="button" class="rec">● อัดเป็นไฟล์ WAV</button>
-        </div>
-        <div id="recOut" class="field" style="margin-top:10px" hidden></div>
+      <div id="outGoogle" class="field" style="gap:10px">
+        <p class="hint">กด "ดาวน์โหลด WAV ทั้งคลิป" จะได้ไฟล์เดียวที่วางเสียงแต่ละช่วงตรงวินาทีในคลิปแล้ว ลากเข้า CapCut แล้ววางที่ 0:00 ได้เลย ถ้าช่วงไหนยาวเกิน ช่วงถัดไปจะถูกเลื่อนออกไปเพื่อไม่ให้เสียงทับกัน และจะแจ้งไว้ด้านบน</p>
+        <div id="dlOut" class="field" hidden></div>
       </div>
-      <div id="recFramed" class="notice" hidden>การอัดเป็นไฟล์ใช้ได้เฉพาะตอนเปิดไฟล์ HTML นี้ในเบราว์เซอร์ของเครื่องโดยตรง ในหน้านี้ใช้วิธีอัดหน้าจอแทนได้ (ดูด้านล่าง)</div>
-      <p class="hint"><b>วิธีที่ชัวร์ที่สุด:</b> เปิดหน้านี้ในมือถือ เปิดอัดหน้าจอ (iPhone อัดเสียงในเครื่องติดมาด้วย) กด "เล่นตามเวลาในคลิป" จบแล้วนำคลิปที่อัดเข้า CapCut แล้วแยกเสียงออกมา (Extract audio) เสียงจะตรงเวลากับคลิปเลย</p>
+      <div id="outDevice" class="field" style="gap:10px" hidden>
+        <div id="recLocal" hidden>
+          <p class="hint">อัดเสียงที่เล่นตามเวลาในคลิปเป็นไฟล์ WAV (ฟีเจอร์ทดลอง) กดแล้วเบราว์เซอร์จะถามให้แชร์ ให้เลือกแท็บนี้และเปิด "แชร์เสียงในแท็บ" ด้วย</p>
+          <div class="row" style="margin-top:8px"><button id="recBtn" type="button" class="rec">● อัดเป็นไฟล์ WAV</button></div>
+          <div id="recOut" class="field" style="margin-top:10px" hidden></div>
+        </div>
+        <p class="hint"><b>วิธีที่ชัวร์ที่สุดสำหรับเสียงในเครื่อง:</b> เปิดหน้านี้ในมือถือ เปิดอัดหน้าจอ กด "เล่นตามเวลาในคลิป" แล้วนำคลิปที่อัดเข้า CapCut และแยกเสียงออกมา (Extract audio)</p>
+      </div>
       <div class="row">
         <button id="copyText" type="button" class="ghost">คัดลอกบทพากย์ทั้งหมด</button>
         <button id="copySrt" type="button" class="ghost">คัดลอกซับไตเติล (SRT)</button>
@@ -194,7 +259,8 @@ audio{width:100%}
 <script>
 (function(){
 "use strict";
-const KEY = "tts-studio-v1";
+const KEY = "tts-studio-v1", GKEY = "tts-studio-gkey", USAGE = "tts-studio-usage";
+const FREE_CHARS = 1000000, USD_PER_M = 30, THB_PER_USD = 33.7;
 const $ = (s) => document.querySelector(s);
 
 const SAMPLE = [
@@ -235,23 +301,6 @@ const DEFAULT_PRON = [
 "MDRT = เอ็มดีอาร์ที",
 "% = เปอร์เซ็นต์"
 ].join("\n");
-
-/* ---------- state + storage ---------- */
-let state = { segments: [] };
-function load(){ try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch(e){ return null; } }
-let saveT = null;
-function save(){
-  clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify({
-        script: $("#script").value, pron: $("#pron").value,
-        voiceURI: $("#voice").value, rate: $("#rate").value, pitch: $("#pitch").value,
-        gap: $("#gap").value, krub: $("#krub").checked, segments: state.segments
-      }));
-    } catch(e){}
-  }, 250);
-}
 
 /* ---------- parsing ---------- */
 const TIME_RE = /^\s*(\d{1,2}):(\d{1,2}(?:\.\d+)?)\s*[–—\-~]\s*(\d{1,2}):(\d{1,2}(?:\.\d+)?)\s*(.*)$/;
@@ -309,16 +358,189 @@ function fmt(t){ if (t == null || isNaN(t)) return "–"; const m = Math.floor(t
 function fmtSrt(t){ const ms = Math.round(t * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, r = ms % 1000; const p = (n, l) => String(n).padStart(l, "0"); return p(h,2) + ":" + p(m,2) + ":" + p(s,2) + "," + p(r,3); }
 function clampRate(r){ return Math.max(0.5, Math.min(2.5, r)); }
 
-/* ---------- voices ---------- */
+
+/* ---------- environment + storage ---------- */
+let framed = true;
+try { framed = window.self !== window.top; } catch(e){ framed = true; }
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function lsSet(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
+function load(){ try { return JSON.parse(lsGet(KEY) || "null"); } catch(e){ return null; } }
+const saved = load();
+let state = { segments: [] };
+let engine = framed ? "device" : ((saved && saved.engine) || "google");
+let saveT = null;
+function save(){
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    lsSet(KEY, JSON.stringify({
+      engine, script: $("#script").value, pron: $("#pron").value,
+      voiceURI: $("#voice").value, gVoice: $("#gVoice").value, rate: $("#rate").value, pitch: $("#pitch").value,
+      gap: $("#gap").value, krub: $("#krub").checked, segments: state.segments
+    }));
+    lsSet(GKEY, $("#gRemember").checked && $("#gKey").value.trim() ? $("#gKey").value.trim() : null);
+  }, 250);
+}
+const base = () => +$("#rate").value;
+
+/* ---------- shared UI helpers ---------- */
+function showMsg(text, kind){ const m = $("#msg"); if (!text){ m.hidden = true; return; } m.hidden = false; m.className = "notice " + (kind || ""); m.textContent = text; }
+let stopped = false, busy = false, sleepers = [];
+function sleep(ms){ return new Promise(res => { const t = setTimeout(res, ms); sleepers.push(() => { clearTimeout(t); res(); }); }); }
+function target(s){ return s.start != null && s.end != null ? Math.max(0.1, s.end - s.start) : null; }
+function totalEnd(){ const ends = state.segments.map(s => s.end).filter(e => e != null); return ends.length ? Math.max(...ends) : 0; }
+
+/* ---------- Google Chirp 3 HD ---------- */
+const G_URL = "https://texttospeech.googleapis.com/v1/";
+const G_FALLBACK = [["Charon","ชาย"],["Orus","ชาย"],["Fenrir","ชาย"],["Puck","ชาย"],["Kore","หญิง"],["Aoede","หญิง"],["Leda","หญิง"],["Zephyr","หญิง"]];
+let gRateOK = true;
+const bufCache = new Map();
+let AC = null;
+function ac(){ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); return AC; }
+const idb = (() => {
+  let dbp = null;
+  function open(){
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => { try { const r = indexedDB.open("tts-studio", 1); r.onupgradeneeded = () => r.result.createObjectStore("audio"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e){ rej(e); } });
+    return dbp;
+  }
+  return {
+    async get(k){ try { const db = await open(); return await new Promise(res => { const q = db.transaction("audio").objectStore("audio").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch(e){ return null; } },
+    async set(k, v){ try { const db = await open(); db.transaction("audio", "readwrite").objectStore("audio").put(v, k); } catch(e){} }
+  };
+})();
+function gKeyVal(){ return $("#gKey").value.trim(); }
+function gVoiceName(){ return $("#gVoice").value || "th-TH-Chirp3-HD-Charon"; }
+function gLang(){ const m = /^([a-z]{2,3}-[A-Z]{2})/.exec(gVoiceName()); return m ? m[1] : "th-TH"; }
+function effRate(s){
+  const r = base() * (s.mult || 1);
+  if (engine === "google") return gRateOK ? Math.round(Math.max(0.25, Math.min(2, r)) * 100) / 100 : 1;
+  return clampRate(r);
+}
+function gCacheKey(s){ return gVoiceName() + "|" + effRate(s).toFixed(2) + "|" + prep(s.text); }
+
+function usage(){
+  const month = new Date().toISOString().slice(0, 7);
+  let u = null; try { u = JSON.parse(lsGet(USAGE) || "null"); } catch(e){}
+  if (!u || u.month !== month) u = { month, chars: 0 };
+  return u;
+}
+function addUsage(n){ const u = usage(); u.chars += n; lsSet(USAGE, JSON.stringify(u)); renderUsage(); }
+function renderUsage(){
+  const u = usage();
+  $("#gUsageText").textContent = "เดือนนี้ใช้ไป " + u.chars.toLocaleString("th-TH") + " / " + FREE_CHARS.toLocaleString("th-TH") + " ตัวอักษร (นับเฉพาะในเบราว์เซอร์นี้)";
+  $("#gUsageBar").style.width = Math.min(u.chars / FREE_CHARS, 1) * 100 + "%";
+  const n = state.segments.reduce((a, s) => a + [...prep(s.text)].length, 0);
+  const thb = n * USD_PER_M / 1e6 * THB_PER_USD;
+  $("#gCostText").textContent = n ? "สคริปต์นี้ ≈ " + n.toLocaleString("th-TH") + " ตัวอักษร ≈ ฿" + thb.toFixed(2) + " ต่อการสร้าง 1 รอบ (ถ้าเกินโควตาฟรี)" : "";
+}
+
+function gError(status, msg){
+  const m = (msg || "").toLowerCase();
+  if (status === 0) return "ต่อ Google ไม่ได้ เช็คอินเทอร์เน็ต หรือถ้าเปิดจากลิงก์ Artifact ให้เปิดไฟล์ tts-studio.html ในเครื่องแทน";
+  if (m.includes("api key not valid") || m.includes("api_key_invalid")) return "กุญแจ API ไม่ถูกต้อง ลองคัดลอกใหม่ให้ครบทุกตัว";
+  if (m.includes("billing")) return "โปรเจกต์นี้ยังไม่ได้ผูก Billing ดูขั้นตอนที่ 2 ในคู่มือ";
+  if (m.includes("has not been used") || m.includes("disabled") || m.includes("service_disabled")) return "ยังไม่ได้เปิด Cloud Text-to-Speech API ในโปรเจกต์ ดูขั้นตอนที่ 3 ในคู่มือ (เพิ่งเปิดต้องรอ 2-3 นาที)";
+  if (m.includes("referer") || m.includes("referrer") || m.includes("are blocked")) return "กุญแจถูกจำกัดให้ใช้เฉพาะบางเว็บ ให้ตั้ง Application restrictions เป็น None และเลือก API restrictions เป็น Cloud Text-to-Speech API";
+  if (status === 429) return "เรียกถี่เกินหรือเกินโควตา รอสัก 1 นาทีแล้วลองใหม่";
+  if (m.includes("voice") && (m.includes("not exist") || m.includes("not found") || m.includes("invalid"))) return "ไม่พบเสียงนี้ในบัญชี กด \"ทดสอบกุญแจ + โหลดรายชื่อเสียง\" แล้วเลือกใหม่";
+  return "Google ตอบกลับว่าผิดพลาด (" + status + "): " + (msg || "ไม่ทราบสาเหตุ");
+}
+async function gFetch(path, body){
+  const key = gKeyVal();
+  if (!key) throw new Error("ยังไม่ได้ใส่กุญแจ API ในช่องด้านซ้าย");
+  let r;
+  try {
+    r = await fetch(G_URL + path + (path.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key),
+      body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  } catch(e){ const err = new Error(gError(0)); err.status = 0; throw err; }
+  let data = null; try { data = await r.json(); } catch(e){}
+  if (!r.ok){ const raw = data && data.error ? data.error.message : r.statusText; const err = new Error(gError(r.status, raw)); err.status = r.status; err.raw = raw || ""; throw err; }
+  return data;
+}
+async function gSynth(text, rate){
+  const parts = chunk(text, 1200); const out = [];
+  let used = rate;
+  for (const p of parts){
+    const body = { input: { text: p }, voice: { languageCode: gLang(), name: gVoiceName() }, audioConfig: { audioEncoding: "LINEAR16", sampleRateHertz: 24000 } };
+    if (used !== 1) body.audioConfig.speakingRate = used;
+    let data;
+    try { data = await gFetch("text:synthesize", body); }
+    catch(e){
+      if (e.status === 400 && used !== 1 && /speak|rate/i.test(e.raw || "")){
+        gRateOK = false; used = 1; delete body.audioConfig.speakingRate;
+        showMsg("เสียงนี้ปรับความเร็วผ่าน Google ไม่ได้ ระบบใช้ความเร็วปกติแทน ถ้าช่วงไหนยาวเกินต้องตัดบทให้สั้นลง", "");
+        data = await gFetch("text:synthesize", body);
+      } else throw e;
+    }
+    addUsage([...p].length);
+    const bin = atob(data.audioContent); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    out.push(bytes.buffer);
+  }
+  return { chunks: out, rate: used };
+}
+async function decodeChunks(chunks){
+  const ctx = ac(); const bufs = [];
+  for (const c of chunks) bufs.push(await ctx.decodeAudioData(c.slice(0)));
+  if (bufs.length === 1) return bufs[0];
+  const sr = bufs[0].sampleRate, len = bufs.reduce((a, b) => a + b.length, 0);
+  const out = ctx.createBuffer(1, len, sr); let o = 0;
+  bufs.forEach(b => { out.getChannelData(0).set(b.getChannelData(0), o); o += b.length; });
+  return out;
+}
+async function gAudio(s, allowFetch){
+  let key = gCacheKey(s);
+  if (bufCache.has(key)) return bufCache.get(key);
+  let stored = await idb.get(key);
+  if (!stored){
+    if (!allowFetch) return null;
+    const res = await gSynth(prep(s.text), effRate(s));
+    key = gCacheKey(s);
+    stored = res.chunks; idb.set(key, stored);
+  }
+  const buf = await decodeChunks(stored);
+  bufCache.set(key, buf);
+  s.gDur = buf.duration; s.gRate = effRate(s);
+  return buf;
+}
+async function warmCache(){
+  if (engine !== "google") return;
+  for (let i = 0; i < state.segments.length; i++){ try { if (await gAudio(state.segments[i], false)) updateSeg(i); } catch(e){} }
+  summary();
+}
+async function gLoadVoices(showResult){
+  const sel = $("#gVoice"); const keep = sel.value || (saved && saved.gVoice) || "";
+  let list = null;
+  if (gKeyVal()){
+    try {
+      const data = await gFetch("voices?languageCode=th-TH");
+      const all = (data.voices || []).filter(v => (v.languageCodes || []).some(c => /^th/i.test(c)));
+      const chirp = all.filter(v => /chirp3-hd/i.test(v.name));
+      list = (chirp.length ? chirp : all).map(v => ({ name: v.name, label: v.name.replace(/^th-TH-(Chirp3-HD-)?/, "") + " · " + (v.ssmlGender === "MALE" ? "ชาย" : v.ssmlGender === "FEMALE" ? "หญิง" : "ไม่ระบุ") }));
+      if (showResult) showMsg(chirp.length ? "กุญแจใช้ได้ พบเสียง Chirp 3 HD ภาษาไทย " + chirp.length + " เสียง" : (all.length ? "กุญแจใช้ได้ แต่ไม่พบเสียง Chirp 3 HD ภาษาไทย แสดงเสียงไทยรุ่นอื่นแทน" : "กุญแจใช้ได้ แต่ไม่พบเสียงภาษาไทยเลย"), chirp.length ? "ok" : "");
+    } catch(e){ if (showResult) showMsg(e.message, "bad"); }
+  }
+  fillGVoices(list, keep);
+}
+function fillGVoices(list, keep){
+  const sel = $("#gVoice"); keep = keep || sel.value || (saved && saved.gVoice) || "";
+  if (!list || !list.length){
+    list = G_FALLBACK.map(([n, g]) => ({ name: "th-TH-Chirp3-HD-" + n, label: n + " · " + g + " (ยังไม่ได้ยืนยันกับบัญชี)" }));
+  }
+  sel.innerHTML = "";
+  list.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = v.label; sel.appendChild(o); });
+  sel.value = list.some(v => v.name === keep) ? keep : (list.find(v => /charon/i.test(v.name)) || list[0]).name;
+}
+
+/* ---------- device voices (Web Speech) ---------- */
 const synth = window.speechSynthesis;
-let voices = [];
+let voices = [], refs = [], activeFinish = null;
 function loadVoices(){
   if (!synth) return;
   voices = synth.getVoices();
   const sel = $("#voice"); const keep = sel.value || (saved && saved.voiceURI) || "";
   sel.innerHTML = "";
-  const th = voices.filter(v => /^th/i.test(v.lang));
-  const other = voices.filter(v => !/^th/i.test(v.lang));
+  const th = voices.filter(v => /^th/i.test(v.lang)), other = voices.filter(v => !/^th/i.test(v.lang));
   const addGroup = (label, list) => {
     if (!list.length) return;
     const g = document.createElement("optgroup"); g.label = label;
@@ -329,16 +551,12 @@ function loadVoices(){
   let pick = voices.find(v => v.voiceURI === keep);
   if (!pick) pick = th.find(v => /niwat/i.test(v.name)) || th.find(v => /premwadee|natural|online/i.test(v.name)) || th[0] || voices[0];
   if (pick) sel.value = pick.voiceURI;
-  const note = $("#voiceNote");
-  if (!voices.length){ note.hidden = false; note.textContent = "ยังไม่พบเสียงในเบราว์เซอร์นี้ รอสักครู่ หรือลองเปิดด้วย Microsoft Edge, Chrome หรือ Safari บน iPhone"; }
-  else if (!th.length){ note.hidden = false; note.textContent = "เครื่องนี้ไม่มีเสียงภาษาไทย แนะนำเปิดด้วย Microsoft Edge (มีเสียงไทยแบบ Natural ทั้งชายและหญิง) หรือ Safari บน iPhone/iPad"; }
-  else { note.hidden = false; note.className = "notice ok"; note.textContent = "พบเสียงภาษาไทย " + th.length + " เสียง" + (th.some(v => /natural|online/i.test(v.name)) ? " มีเสียงแบบ Natural ให้เลือก" : " ถ้าอยากได้เสียงที่เป็นธรรมชาติกว่านี้ ลองเปิดด้วย Microsoft Edge"); }
+  const note = $("#voiceNote"); note.hidden = false;
+  if (!voices.length){ note.className = "notice"; note.textContent = "ยังไม่พบเสียงในเบราว์เซอร์นี้ รอสักครู่ หรือลองเปิดด้วย Microsoft Edge, Chrome หรือ Safari บน iPhone"; }
+  else if (!th.length){ note.className = "notice"; note.textContent = "เครื่องนี้ไม่มีเสียงภาษาไทย แนะนำเปิดด้วย Microsoft Edge หรือ Safari บน iPhone/iPad"; }
+  else { note.className = "notice ok"; note.textContent = "พบเสียงภาษาไทย " + th.length + " เสียง" + (th.some(v => /natural|online/i.test(v.name)) ? " มีเสียงแบบ Natural ให้เลือก" : " ถ้าอยากได้เสียงที่เป็นธรรมชาติกว่านี้ ลองเปิดด้วย Microsoft Edge"); }
 }
 function currentVoice(){ return voices.find(v => v.voiceURI === $("#voice").value) || null; }
-
-/* ---------- speaking ---------- */
-let stopped = false, busy = false, sleepers = [], refs = [], activeFinish = null;
-function sleep(ms){ return new Promise(res => { const t = setTimeout(res, ms); sleepers.push(() => { clearTimeout(t); res(); }); }); }
 function speakText(text, rate){
   return new Promise(resolve => {
     const chunks = chunk(text);
@@ -361,25 +579,37 @@ function speakText(text, rate){
     });
   });
 }
+
+/* ---------- stop everything ---------- */
+let mixSrc = null, oneSrc = null;
 function stopAll(){
   stopped = true;
   sleepers.splice(0).forEach(f => f());
   if (synth) synth.cancel();
   if (activeFinish) activeFinish();
+  [mixSrc, oneSrc].forEach(src => { if (src){ try { src.onended && src.onended(); src.onended = null; src.stop(); } catch(e){} } });
+  mixSrc = oneSrc = null;
 }
 
-/* ---------- rendering ---------- */
-function target(s){ return s.start != null && s.end != null ? Math.max(0.1, s.end - s.start) : null; }
-function estimate(s){ if (s.measured == null) return null; const eff = clampRate(+$("#rate").value * (s.mult || 1)); return s.measured * s.measuredAt / eff; }
+/* ---------- status + rendering ---------- */
+function estimate(s){
+  if (engine === "google"){
+    const b = bufCache.get(gCacheKey(s)); if (b) return b.duration;
+    return s.gDur != null && s.gRate ? s.gDur * s.gRate / effRate(s) : null;
+  }
+  return s.measured != null ? s.measured * s.measuredAt / effRate(s) : null;
+}
+function hasExact(s){ return engine === "google" ? bufCache.has(gCacheKey(s)) : s.measured != null; }
 function status(s){
   const tg = target(s), es = estimate(s);
-  if (es == null) return { cls: "", label: "ยังไม่ได้วัด", ratio: null };
-  if (tg == null) return { cls: "", label: "ยาว " + es.toFixed(1) + " วิ", ratio: null };
+  const pre = engine === "google" && es != null && !hasExact(s) ? "≈ " : "";
+  if (es == null) return { cls: "", label: engine === "google" ? "ยังไม่ได้สร้างเสียง" : "ยังไม่ได้วัด", ratio: null };
+  if (tg == null) return { cls: "", label: pre + "ยาว " + es.toFixed(1) + " วิ", ratio: null };
   const r = es / tg;
-  if (r > 1.08) return { cls: "bad", label: "ยาวเกิน " + (es - tg).toFixed(1) + " วิ", ratio: r };
-  if (r > 1.0) return { cls: "warn", label: "เกินนิด " + (es - tg).toFixed(1) + " วิ", ratio: r };
-  if (r < 0.6) return { cls: "warn", label: "สั้น เหลือ " + (tg - es).toFixed(1) + " วิ", ratio: r };
-  return { cls: "ok", label: "พอดี", ratio: r };
+  if (r > 1.08) return { cls: "bad", label: pre + "ยาวเกิน " + (es - tg).toFixed(1) + " วิ", ratio: r };
+  if (r > 1.0) return { cls: "warn", label: pre + "เกินนิด " + (es - tg).toFixed(1) + " วิ", ratio: r };
+  if (r < 0.6) return { cls: "warn", label: pre + "สั้น เหลือ " + (tg - es).toFixed(1) + " วิ", ratio: r };
+  return { cls: "ok", label: pre + "พอดี", ratio: r };
 }
 function renderSegs(){
   const ol = $("#segs"); ol.innerHTML = "";
@@ -404,14 +634,14 @@ function renderSegs(){
       "</div>";
     if (s.visual) li.querySelector(".visual").textContent = "ภาพบนจอ: " + s.visual;
     const ta = li.querySelector(".say"); ta.value = s.text;
-    ta.addEventListener("input", () => { s.text = ta.value; s.measured = null; updateSeg(i); save(); });
+    ta.addEventListener("input", () => { s.text = ta.value; s.measured = null; s.gDur = null; updateSeg(i); summary(); renderUsage(); save(); });
     const mi = li.querySelector("input[type=number]"); mi.value = (s.mult || 1).toFixed(2);
     mi.addEventListener("change", () => { const v = parseFloat(mi.value); s.mult = isNaN(v) ? 1 : Math.max(0.5, Math.min(2, v)); mi.value = s.mult.toFixed(2); updateSeg(i); summary(); save(); });
     li.querySelector(".play").addEventListener("click", () => playOne(i));
     ol.appendChild(li);
     updateSeg(i);
   });
-  summary();
+  summary(); renderUsage();
 }
 function updateSeg(i){
   const s = state.segments[i]; const li = document.getElementById("seg-" + i); if (!li) return;
@@ -419,63 +649,175 @@ function updateSeg(i){
   const chip = li.querySelector(".chip"); chip.className = "chip " + st.cls; chip.textContent = st.label;
   const meter = li.querySelector(".meter");
   if (meter){ meter.className = "meter " + st.cls; meter.querySelector("i").style.width = (st.ratio == null ? 0 : Math.min(st.ratio / 1.25, 1) * 100) + "%"; }
-  const es = estimate(s);
-  li.querySelector(".meas").textContent = es == null ? "" : "เสียงยาว ≈ " + es.toFixed(1) + " วิ" + (s.lateBy > 0.15 ? " · รอบล่าสุดล้นไป " + s.lateBy.toFixed(1) + " วิ" : "");
+  const es = estimate(s), exact = hasExact(s);
+  let t = "";
+  if (es != null) t = (exact ? "เสียงยาว " : "ประมาณ ") + es.toFixed(1) + " วิ" + (!exact && engine === "google" ? " (ยังไม่ได้สร้างที่ค่านี้)" : "");
+  if (engine === "device" && s.lateBy > 0.15) t += " · รอบล่าสุดล้นไป " + s.lateBy.toFixed(1) + " วิ";
+  li.querySelector(".meas").textContent = t;
+  li.querySelector(".play").textContent = engine === "google" && !exact ? "สร้างเสียง + ฟัง" : "▶ ฟังช่วงนี้";
   const mi = li.querySelector("input[type=number]"); if (document.activeElement !== mi) mi.value = (s.mult || 1).toFixed(2);
 }
-function totalEnd(){ const ends = state.segments.map(s => s.end).filter(e => e != null); return ends.length ? Math.max(...ends) : 0; }
 function summary(){
   const segs = state.segments; const n = segs.length;
-  const measured = segs.filter(s => s.measured != null).length;
-  const over = segs.filter(s => { const c = status(s).cls; return c === "bad"; }).length;
-  const end = totalEnd();
-  $("#clock").innerHTML = "0:00.0 <small>/ " + fmt(end) + "</small>";
+  const done = segs.filter(hasExact).length;
+  const over = segs.filter(s => status(s).cls === "bad").length;
+  if (!busy) $("#clock").innerHTML = "0:00.0 <small>/ " + fmt(totalEnd()) + "</small>";
+  const g = engine === "google";
   $("#summary").textContent = !n ? "ยังไม่มีช่วงพากย์" :
-    n + " ช่วง · วัดเวลาแล้ว " + measured + "/" + n + (measured ? " · ยาวเกินเวลา " + over + " ช่วง" : " · กดเล่นหนึ่งรอบเพื่อวัดความยาวเสียง");
-  $("#fitBtn").disabled = busy || !segs.some(s => s.measured != null && target(s) != null);
-  $("#playTimeline").disabled = busy || !n; $("#playCont").disabled = busy || !n;
+    n + " ช่วง · " + (g ? "สร้างเสียงแล้ว " : "วัดเวลาแล้ว ") + done + "/" + n + (done ? " · ยาวเกินเวลา " + over + " ช่วง" : (g ? " · กด \"สร้างเสียงทุกช่วง\"" : " · กดเล่นหนึ่งรอบเพื่อวัดความยาวเสียง"));
+  $("#fitBtn").disabled = busy || !segs.some(s => estimate(s) != null && target(s) != null);
+  ["#playTimeline", "#playCont", "#genBtn", "#dlBtn"].forEach(id => { $(id).disabled = busy || !n; });
+  if (g && framed) ["#playTimeline", "#genBtn", "#dlBtn", "#fitBtn"].forEach(id => { $(id).disabled = true; });
 }
-function showMsg(text, kind){ const m = $("#msg"); if (!text){ m.hidden = true; return; } m.hidden = false; m.className = "notice " + (kind || ""); m.textContent = text; }
 function markActive(i){
   document.querySelectorAll(".seg.active").forEach(e => e.classList.remove("active"));
   const li = document.getElementById("seg-" + i);
   if (li){ li.classList.add("active"); const r = li.getBoundingClientRect(); if (r.top < 140 || r.bottom > innerHeight) li.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
 }
-
-/* ---------- clock ---------- */
 let clockRAF = null;
-function startClock(t0){
-  const end = totalEnd();
-  const tick = () => { const t = (performance.now() - t0) / 1000; $("#clock").innerHTML = fmt(t) + " <small>/ " + fmt(end) + "</small>"; $("#prog").style.width = (end ? Math.min(t / end, 1) * 100 : 0) + "%"; clockRAF = requestAnimationFrame(tick); };
+function startClock(getT, end, onTick){
+  const tick = () => { const t = getT(); $("#clock").innerHTML = fmt(t) + " <small>/ " + fmt(end) + "</small>"; $("#prog").style.width = (end ? Math.min(t / end, 1) * 100 : 0) + "%"; if (onTick) onTick(t); clockRAF = requestAnimationFrame(tick); };
   tick();
 }
 function stopClock(){ cancelAnimationFrame(clockRAF); $("#prog").style.width = "0%"; }
+function setBusy(b){ busy = b; $("#stopBtn").disabled = !b; $("#parseBtn").disabled = b; $("#gTest").disabled = b; $("#gSample").disabled = b; summary(); }
 
-/* ---------- playback ---------- */
-function setBusy(b){ busy = b; $("#stopBtn").disabled = !b; $("#parseBtn").disabled = b; summary(); }
-async function playOne(i){
+/* ---------- engine switch ---------- */
+function applyEngine(){
+  const g = engine === "google";
+  $("#engGoogle").checked = g; $("#engDevice").checked = !g;
+  $("#gPanel").hidden = !g; $("#dPanel").hidden = g;
+  $("#outGoogle").hidden = !g; $("#outDevice").hidden = g;
+  $("#genBtn").hidden = !g; $("#dlBtn").hidden = !g; $("#playCont").hidden = g;
+  $("#playTimeline").textContent = g ? "▶ ฟังทั้งคลิปตามเวลา" : "▶ เล่นตามเวลาในคลิป";
+  showMsg("");
+  renderSegs();
+  if (g) warmCache();
+}
+
+/* ---------- playback: Google ---------- */
+async function genAll(){
+  const segs = state.segments; const todo = [];
+  for (const s of segs){ if (!bufCache.has(gCacheKey(s))) todo.push(s); }
+  if (!todo.length) return true;
+  let k = 0;
+  for (let i = 0; i < segs.length; i++){
+    if (stopped) return false;
+    const s = segs[i]; if (bufCache.has(gCacheKey(s))) continue;
+    k++; showMsg("กำลังสร้างเสียง " + k + "/" + todo.length + " (" + (s.start != null ? fmt(s.start) : "ช่วงที่ " + (i + 1)) + ")", "");
+    markActive(i);
+    try { await gAudio(s, true); }
+    catch(e){ showMsg(e.message, "bad"); markActive(-1); return false; }
+    updateSeg(i);
+  }
+  markActive(-1);
+  return true;
+}
+async function buildMix(){
+  const segs = state.segments; const bufs = segs.map(s => bufCache.get(gCacheKey(s)));
+  if (bufs.some(b => !b)) return null;
+  const sr = bufs[0].sampleRate, gap = +$("#gap").value / 1000;
+  let t = 0; const place = [];
+  segs.forEach((s, i) => {
+    const want = s.start != null ? s.start : (i ? t + gap : 0);
+    const at = i ? Math.max(want, t + 0.05) : want;
+    place.push({ i, at, dur: bufs[i].duration, shift: at - want });
+    t = at + bufs[i].duration;
+  });
+  const len = Math.ceil((Math.max(t, totalEnd()) + 0.3) * sr);
+  const oc = new OfflineAudioContext(1, len, sr);
+  bufs.forEach((b, k) => { const src = oc.createBufferSource(); src.buffer = b; src.connect(oc.destination); src.start(place[k].at); });
+  return { buffer: await oc.startRendering(), place };
+}
+function shiftNote(place){
+  const sh = place.filter(p => p.shift > 0.05);
+  if (!sh.length) return "";
+  return " มี " + sh.length + " ช่วงที่ถูกเลื่อนเพราะช่วงก่อนหน้ายาวเกิน (" + sh.slice(0, 4).map(p => fmt(state.segments[p.i].start) + " +" + p.shift.toFixed(1) + " วิ").join(", ") + (sh.length > 4 ? " …" : "") + ")";
+}
+async function prepareMix(){
+  if (busy) stopAll();
+  await sleep(40); stopped = false; setBusy(true);
+  const ok = await genAll();
+  if (!ok || stopped){ setBusy(false); return null; }
+  showMsg("กำลังรวมเสียงตามเวลาในคลิป…", "");
+  const mix = await buildMix();
+  setBusy(false); summary(); save();
+  return mix;
+}
+async function gPlayMix(){
+  const mix = await prepareMix(); if (!mix) return;
+  const ctx = ac(); await ctx.resume();
+  stopped = false; setBusy(true);
+  const src = ctx.createBufferSource(); src.buffer = mix.buffer; src.connect(ctx.destination);
+  const t0 = ctx.currentTime + 0.05; src.start(t0); mixSrc = src;
+  let cur = -1;
+  showMsg("กำลังเล่นทั้งคลิป" + (shiftNote(mix.place) ? "." + shiftNote(mix.place) : ""), shiftNote(mix.place) ? "" : "ok");
+  startClock(() => Math.max(0, ctx.currentTime - t0), mix.buffer.duration, t => {
+    const p = mix.place.find(p => t >= p.at && t < p.at + p.dur); const idx = p ? p.i : -1;
+    if (idx !== cur){ cur = idx; markActive(idx); }
+  });
+  src.onended = () => { src.onended = null; mixSrc = null; stopClock(); markActive(-1); setBusy(false); };
+}
+async function gDownload(){
+  const mix = await prepareMix(); if (!mix) return;
+  const url = URL.createObjectURL(toWav(mix.buffer));
+  const name = "voiceover-" + new Date().toISOString().slice(0, 10) + ".wav";
+  const out = $("#dlOut"); out.hidden = false; out.innerHTML = "";
+  const au = document.createElement("audio"); au.controls = true; au.src = url;
+  const a = document.createElement("a"); a.href = url; a.download = name; a.className = "dl"; a.textContent = "ดาวน์โหลด " + name + " อีกครั้ง";
+  out.appendChild(au); out.appendChild(a);
+  if (!framed) a.click();
+  showMsg("ได้ไฟล์ " + name + " ยาว " + fmt(mix.buffer.duration) + " นาที วางที่ 0:00 ใน CapCut ได้เลย" + shiftNote(mix.place), shiftNote(mix.place) ? "" : "ok");
+}
+async function gPlayOne(i){
+  if (busy) stopAll();
+  await sleep(40); stopped = false; setBusy(true); showMsg("");
+  const s = state.segments[i]; markActive(i);
+  let buf = null;
+  try { buf = await gAudio(s, true); } catch(e){ showMsg(e.message, "bad"); }
+  updateSeg(i); summary(); save();
+  if (!buf || stopped){ markActive(-1); setBusy(false); return; }
+  const ctx = ac(); await ctx.resume();
+  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(); oneSrc = src;
+  src.onended = () => { src.onended = null; oneSrc = null; markActive(-1); setBusy(false); };
+}
+async function gSample(){
+  if (busy) stopAll();
+  await sleep(40); stopped = false; setBusy(true);
+  const s = { text: "สวัสดีครับ นี่คือเสียงตัวอย่างจากห้องพากย์ ลองฟังว่าชอบน้ำเสียงนี้ไหม", mult: 1 };
+  try {
+    const buf = await gAudio(s, true);
+    const ctx = ac(); await ctx.resume();
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(); oneSrc = src;
+    src.onended = () => { src.onended = null; oneSrc = null; setBusy(false); };
+    showMsg("กำลังเล่นเสียงตัวอย่าง " + gVoiceName().replace(/^th-TH-(Chirp3-HD-)?/, ""), "ok");
+  } catch(e){ showMsg(e.message, "bad"); setBusy(false); }
+}
+
+/* ---------- playback: device ---------- */
+async function dPlayOne(i){
   if (!synth){ showMsg("เบราว์เซอร์นี้ไม่รองรับการอ่านออกเสียง ลองเปิดด้วย Edge, Chrome หรือ Safari", "bad"); return; }
   if (busy) stopAll();
   await sleep(60); stopped = false; setBusy(true); showMsg("");
-  const s = state.segments[i]; const r = clampRate(+$("#rate").value * (s.mult || 1));
+  const s = state.segments[i]; const r = effRate(s);
   markActive(i);
   const d = await speakText(prep(s.text), r);
   if (d != null && d > 0){ s.measured = d; s.measuredAt = r; s.lateBy = 0; }
   markActive(-1); setBusy(false); updateSeg(i); summary(); save();
 }
-async function playAll(mode){
+async function dPlayAll(mode){
   if (!synth){ showMsg("เบราว์เซอร์นี้ไม่รองรับการอ่านออกเสียง ลองเปิดด้วย Edge, Chrome หรือ Safari", "bad"); return false; }
   if (busy) stopAll();
   await sleep(80); stopped = false; setBusy(true); showMsg("");
   const segs = state.segments; const gap = +$("#gap").value; const t0 = performance.now();
-  startClock(t0);
+  startClock(() => (performance.now() - t0) / 1000, totalEnd());
   for (let i = 0; i < segs.length; i++){
     if (stopped) break;
     const s = segs[i];
     if (mode === "timeline" && s.start != null){ const w = t0 + s.start * 1000 - performance.now(); if (w > 0) await sleep(w); }
     if (stopped) break;
     markActive(i);
-    const r = clampRate(+$("#rate").value * (s.mult || 1));
+    const r = effRate(s);
     const d = await speakText(prep(s.text), r);
     if (d == null || stopped) break;
     if (d > 0){ s.measured = d; s.measuredAt = r; }
@@ -487,39 +829,50 @@ async function playAll(mode){
   stopClock(); markActive(-1); setBusy(false); summary(); save();
   if (finished){
     const over = segs.filter(s => status(s).cls === "bad").length;
-    showMsg(over ? "เล่นจบแล้ว มี " + over + " ช่วงที่เสียงยาวกว่าเวลาในคลิป กด \"ปรับความเร็วให้พอดีเวลา\" แล้วเล่นตามเวลาอีกรอบเพื่อเช็ค" : "เล่นจบแล้ว ทุกช่วงอยู่ในเวลา", over ? "" : "ok");
+    showMsg(over ? "เล่นจบแล้ว มี " + over + " ช่วงที่เสียงยาวกว่าเวลาในคลิป กด \"ปรับความเร็วให้พอดีเวลา\" แล้วเล่นอีกรอบเพื่อเช็ค" : "เล่นจบแล้ว ทุกช่วงอยู่ในเวลา", over ? "" : "ok");
   }
   return finished;
 }
-function autoFit(){
-  const base = +$("#rate").value; let tooLong = 0, changed = 0;
+
+/* ---------- dispatch ---------- */
+function playOne(i){ return engine === "google" ? gPlayOne(i) : dPlayOne(i); }
+async function autoFit(){
+  if (engine === "google" && !gRateOK){ showMsg("เสียงนี้ปรับความเร็วผ่าน Google ไม่ได้ ช่วงที่ยาวเกินต้องตัดบทให้สั้นลง", "bad"); return; }
+  const b = base(); let tooLong = 0, changed = 0;
   state.segments.forEach(s => {
-    const tg = target(s); if (s.measured == null || tg == null) return;
-    const need = s.measured * s.measuredAt / (base * tg * 0.94);
-    let m = Math.max(0.85, Math.min(1.8, Math.round(Math.max(1, need) * 20) / 20));
+    const tg = target(s), es = estimate(s); if (es == null || tg == null) return;
+    const natural = es * effRate(s);
+    const need = natural / (b * tg * 0.94);
+    const m = Math.min(1.8, Math.round(Math.max(1, need) * 20) / 20);
     if (need > 1.8) tooLong++;
     if (Math.abs(m - (s.mult || 1)) > 0.001) changed++;
     s.mult = m;
   });
   renderSegs(); save();
-  showMsg("ปรับแล้ว " + changed + " ช่วง (เร่งเฉพาะช่วงที่ยาวเกิน ไม่ชะลอช่วงที่สั้น)" + (tooLong ? " มี " + tooLong + " ช่วงที่ต้องเร็วเกิน 1.8× ควรตัดบทให้สั้นลง" : "") + " ความเร็วจริงแต่ละเสียงไม่ได้เป็นเส้นตรง ลองกด \"เล่นตามเวลาในคลิป\" เช็คอีกรอบ", tooLong ? "bad" : "ok");
+  const tail = tooLong ? " มี " + tooLong + " ช่วงที่ต้องเร็วเกิน 1.8× ควรตัดบทให้สั้นลง" : "";
+  if (engine === "google" && changed){
+    stopAll(); await sleep(40); stopped = false; setBusy(true);
+    const ok = await genAll(); setBusy(false); summary(); save();
+    if (!ok) return;
+    const over = state.segments.filter(s => status(s).cls === "bad").length;
+    showMsg("ปรับและสร้างเสียงใหม่ " + changed + " ช่วงแล้ว" + (over ? " ยังยาวเกิน " + over + " ช่วง" : " ทุกช่วงอยู่ในเวลา") + tail, over || tooLong ? "" : "ok");
+  } else {
+    showMsg("ปรับแล้ว " + changed + " ช่วง (เร่งเฉพาะช่วงที่ยาวเกิน)" + tail + (engine === "device" ? " ลองกด \"เล่นตามเวลาในคลิป\" เช็คอีกรอบ" : ""), tooLong ? "bad" : "ok");
+  }
 }
 
 /* ---------- copy ---------- */
 function copy(text, label){
   const out = $("#copyOut");
   const fallback = () => { out.hidden = false; out.value = text; out.focus(); out.select(); showMsg("คัดลอกอัตโนมัติไม่ได้ เลือกข้อความในกล่องด้านล่างไว้ให้แล้ว กด Ctrl+C หรือ ⌘+C", ""); };
-  try {
-    navigator.clipboard.writeText(text).then(() => { out.hidden = true; showMsg("คัดลอก" + label + "แล้ว", "ok"); }, fallback);
-  } catch(e){ fallback(); }
+  try { navigator.clipboard.writeText(text).then(() => { out.hidden = true; showMsg("คัดลอก" + label + "แล้ว", "ok"); }, fallback); }
+  catch(e){ fallback(); }
 }
 function srt(){
   return state.segments.filter(s => s.start != null).map((s, k) => (k + 1) + "\n" + fmtSrt(s.start) + " --> " + fmtSrt(s.end) + "\n" + s.text.replace(/…/g, "...")).join("\n\n") + "\n";
 }
 
-/* ---------- recording (local file only) ---------- */
-let framed = true;
-try { framed = window.self !== window.top; } catch(e){ framed = true; }
+/* ---------- WAV + device recording ---------- */
 function toWav(buf){
   const ch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, len = buf.length;
   const dv = new DataView(new ArrayBuffer(44 + len * ch * 2));
@@ -536,38 +889,34 @@ async function record(){
   const out = $("#recOut");
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder){ showMsg("เบราว์เซอร์นี้อัดเสียงแท็บไม่ได้ ใช้วิธีอัดหน้าจอแทน", "bad"); return; }
   let stream;
-  try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false }, preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "include" });
-  } catch(e){ showMsg("ยกเลิกการแชร์ หรือเบราว์เซอร์ไม่อนุญาต ลองใหม่แล้วเลือกแท็บนี้", ""); return; }
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false }, preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "include" }); }
+  catch(e){ showMsg("ยกเลิกการแชร์ หรือเบราว์เซอร์ไม่อนุญาต ลองใหม่แล้วเลือกแท็บนี้", ""); return; }
   const tracks = stream.getAudioTracks();
   if (!tracks.length){ stream.getTracks().forEach(t => t.stop()); showMsg("ไม่ได้เสียงมาด้วย ตอนแชร์ต้องเลือกแท็บนี้ และเปิดสวิตช์ \"แชร์เสียงในแท็บ\"", "bad"); return; }
   const chunks = []; const rec = new MediaRecorder(new MediaStream(tracks));
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const stoppedP = new Promise(r => { rec.onstop = r; });
   rec.start(250);
-  showMsg("กำลังอัด… อย่าสลับแท็บ", "");
-  await playAll("timeline");
+  await dPlayAll("timeline");
   await sleep(600);
   rec.stop(); await stoppedP; stream.getTracks().forEach(t => t.stop());
   const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
   out.hidden = false; out.innerHTML = "";
   let file = blob, name = "voiceover.webm", peak = null;
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const buf = await ac().decodeAudioData(await blob.arrayBuffer());
     const d = buf.getChannelData(0); peak = 0; for (let i = 0; i < d.length; i += 64) peak = Math.max(peak, Math.abs(d[i]));
-    file = toWav(buf); name = "voiceover.wav"; ctx.close();
+    file = toWav(buf); name = "voiceover.wav";
   } catch(e){}
   const url = URL.createObjectURL(file);
   const au = document.createElement("audio"); au.controls = true; au.src = url;
   const a = document.createElement("a"); a.href = url; a.download = name; a.className = "dl"; a.textContent = "ดาวน์โหลด " + name;
   out.appendChild(au); out.appendChild(a);
-  if (peak !== null && peak < 0.01) showMsg("ไฟล์ที่อัดได้ไม่มีเสียง แปลว่าเบราว์เซอร์นี้ไม่ส่งเสียงอ่านผ่านแท็บ ใช้วิธีอัดหน้าจอบนมือถือแทนนะ", "bad");
+  if (peak !== null && peak < 0.01) showMsg("ไฟล์ที่อัดได้ไม่มีเสียง แปลว่าเบราว์เซอร์นี้ไม่ส่งเสียงอ่านผ่านแท็บ ใช้วิธีอัดหน้าจอบนมือถือ หรือเปลี่ยนไปใช้ Google แทน", "bad");
   else showMsg("อัดเสร็จแล้ว ฟังเช็คก่อน แล้วกดดาวน์โหลดไปวางใน CapCut", "ok");
 }
 
 /* ---------- wire up ---------- */
-const saved = load();
 $("#script").value = saved && saved.script != null ? saved.script : SAMPLE;
 $("#pron").value = saved && saved.pron != null ? saved.pron : DEFAULT_PRON;
 if (saved){
@@ -576,37 +925,51 @@ if (saved){
   if (saved.gap != null) $("#gap").value = saved.gap;
   $("#krub").checked = !!saved.krub;
 }
+const storedKey = lsGet(GKEY); if (storedKey) $("#gKey").value = storedKey;
 state.segments = saved && Array.isArray(saved.segments) && saved.segments.length ? saved.segments : parseScript($("#script").value);
 
 const outs = () => { $("#rateOut").textContent = (+$("#rate").value).toFixed(2) + "×"; $("#pitchOut").textContent = (+$("#pitch").value).toFixed(2); $("#gapOut").textContent = (+$("#gap").value / 1000).toFixed(2) + " วิ"; };
 outs();
-$("#rate").addEventListener("input", () => { outs(); state.segments.forEach((_, i) => updateSeg(i)); summary(); save(); });
+const refreshAll = () => { state.segments.forEach((_, i) => updateSeg(i)); summary(); };
+let warmT = null; const warmSoon = () => { clearTimeout(warmT); warmT = setTimeout(warmCache, 400); };
+$("#rate").addEventListener("input", () => { outs(); refreshAll(); save(); warmSoon(); });
 $("#pitch").addEventListener("input", () => { outs(); save(); });
 $("#gap").addEventListener("input", () => { outs(); save(); });
-$("#krub").addEventListener("change", () => { state.segments.forEach(s => s.measured = null); renderSegs(); save(); });
-$("#pron").addEventListener("input", save);
+$("#krub").addEventListener("change", () => { state.segments.forEach(s => s.measured = null); renderSegs(); save(); warmSoon(); });
+$("#pron").addEventListener("input", () => { renderUsage(); refreshAll(); save(); warmSoon(); });
 $("#voice").addEventListener("change", () => { state.segments.forEach(s => s.measured = null); renderSegs(); save(); });
-$("#script").addEventListener("input", save);
+$("#gVoice").addEventListener("change", () => { refreshAll(); save(); warmSoon(); });
+$("#gKey").addEventListener("input", save);
+$("#gRemember").addEventListener("change", save);
+$("#gKeyShow").addEventListener("click", () => { const k = $("#gKey"); const show = k.type === "password"; k.type = show ? "text" : "password"; $("#gKeyShow").textContent = show ? "ซ่อน" : "แสดง"; });
+$("#gTest").addEventListener("click", async () => { if (!gKeyVal()){ showMsg("วางกุญแจ API ก่อน แล้วค่อยกดทดสอบ", "bad"); $("#gKey").focus(); return; } $("#gTest").disabled = true; showMsg("กำลังทดสอบกุญแจ…", ""); await gLoadVoices(true); $("#gTest").disabled = false; save(); });
+$("#gSample").addEventListener("click", gSample);
+document.querySelectorAll("input[name=engine]").forEach(r => r.addEventListener("change", () => { if (r.checked){ stopAll(); setBusy(false); engine = r.value; applyEngine(); save(); } }));
 $("#parseBtn").addEventListener("click", () => {
-  state.segments = parseScript($("#script").value); renderSegs(); save();
+  state.segments = parseScript($("#script").value); renderSegs(); save(); warmSoon();
   const timed = state.segments.filter(s => s.start != null).length;
   showMsg(state.segments.length ? "แยกได้ " + state.segments.length + " ช่วง" + (timed ? " (มีเวลากำกับ " + timed + " ช่วง)" : " (ไม่พบเวลา แยกตามบรรทัดให้แทน)") : "ไม่พบข้อความ ลองวางสคริปต์ใหม่", state.segments.length ? "ok" : "bad");
 });
 $("#sampleBtn").addEventListener("click", () => { $("#script").value = SAMPLE; $("#parseBtn").click(); });
 $("#clearBtn").addEventListener("click", () => { stopAll(); $("#script").value = ""; state.segments = []; renderSegs(); save(); $("#script").focus(); });
-$("#playTimeline").addEventListener("click", () => playAll("timeline"));
-$("#playCont").addEventListener("click", () => playAll("continuous"));
-$("#stopBtn").addEventListener("click", () => { stopAll(); });
+$("#genBtn").addEventListener("click", async () => { const mix = await prepareMix(); if (mix){ const over = state.segments.filter(s => status(s).cls === "bad").length; showMsg("สร้างเสียงครบทุกช่วงแล้ว" + (over ? " มี " + over + " ช่วงที่ยาวเกินเวลา กด \"ปรับความเร็วให้พอดีเวลา\"" : " ทุกช่วงอยู่ในเวลา"), over ? "" : "ok"); } });
+$("#playTimeline").addEventListener("click", () => engine === "google" ? gPlayMix() : dPlayAll("timeline"));
+$("#playCont").addEventListener("click", () => dPlayAll("continuous"));
+$("#stopBtn").addEventListener("click", () => { stopAll(); stopClock(); markActive(-1); setBusy(false); });
 $("#fitBtn").addEventListener("click", autoFit);
-$("#resetBtn").addEventListener("click", () => { state.segments.forEach(s => s.mult = 1); renderSegs(); save(); showMsg("รีเซ็ตความเร็วรายช่วงเป็น 1.00× แล้ว", "ok"); });
+$("#dlBtn").addEventListener("click", gDownload);
+$("#resetBtn").addEventListener("click", () => { state.segments.forEach(s => s.mult = 1); renderSegs(); save(); warmSoon(); showMsg("รีเซ็ตความเร็วรายช่วงเป็น 1.00× แล้ว", "ok"); });
 $("#copyText").addEventListener("click", () => copy(state.segments.map(s => s.text).join("\n"), "บทพากย์"));
 $("#copySrt").addEventListener("click", () => copy(srt(), "ซับไตเติล SRT "));
-if (framed) $("#recFramed").hidden = false; else { $("#recLocal").hidden = false; $("#recBtn").addEventListener("click", record); }
+if (framed){ $("#engGoogle").disabled = true; $("#gFramed").hidden = false; }
+else { $("#recLocal").hidden = false; $("#recBtn").addEventListener("click", record); }
 
-renderSegs();
+fillGVoices(null);
+applyEngine();
+if (gKeyVal() && !framed) gLoadVoices(false).then(() => { refreshAll(); warmSoon(); save(); });
 if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; setTimeout(loadVoices, 800); }
-else { const n = $("#voiceNote"); n.hidden = false; n.className = "notice bad"; n.textContent = "เบราว์เซอร์นี้ไม่รองรับการอ่านออกเสียง ลองเปิดด้วย Microsoft Edge, Chrome หรือ Safari"; }
-window.__tts = { parseScript, prep, srt };
+else { const n = $("#voiceNote"); n.hidden = false; n.className = "notice bad"; n.textContent = "เบราว์เซอร์นี้ไม่รองรับการอ่านออกเสียง ใช้ Google Chirp 3 HD แทน หรือเปิดด้วย Microsoft Edge, Chrome หรือ Safari"; }
+window.__tts = { parseScript, prep, srt, state: () => state, buildMix, bufCache };
 })();
 </script>
 
